@@ -28,3 +28,7 @@ game_commands = true
 learn_from_police = true
 # Going on duty brings the patrol car onto the road near you.
 bring_on_duty = true
+# A real police car of that model near you (within 250 m) is brought over instead of a new one:
+# its officers are taken out, and it keeps the police livery, light bar and lights, which a new
+# one doesn't get. false: always a new one.
+take_real_police_car = true

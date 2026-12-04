@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.9
+
+- **The patrol car is a real police car when one is near.** The car TenEight learned from the
+  police is the right model (the Vapid Montagne) but came out in civilian paint: the game's list
+  of a car's installed parts reads empty, so the police livery and light bar were never saved, and
+  there's no livery command in the NativeDB. Now, going on duty (or K) takes a real police car of
+  that model from within 250 m, takes its officers out and puts it on the road next to you, with
+  its own livery, light bar and lights. With none near, a plain one comes as before (and the
+  message says so). `take_real_police_car` in TenEight.Patrol.toml turns it off.
+
 ## v0.3.8
 
 - **No more invisible officer.** Since v0.3.5 going on duty hid "your own character" left

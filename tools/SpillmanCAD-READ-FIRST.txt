@@ -1,4 +1,4 @@
-Spillman CAD 6.3 Personal, as shipped with TenEight v0.3.8
+Spillman CAD 6.3 Personal, as shipped with TenEight v0.3.9
 
 This is the CAD app only. The Motorola Flex manuals and logos are not included, so Help > Spillman Flex
 Library and the manual pages are empty. No password is stored in this copy: the Flex Mobile

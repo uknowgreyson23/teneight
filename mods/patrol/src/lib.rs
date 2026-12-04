@@ -43,10 +43,47 @@ struct Config {
     learn: bool,
     /// Bring the car when you go on duty.
     on_duty: bool,
+    /// Take a real police car of the patrol car model from near you, if there is one.
+    take_real: bool,
 }
 
 /// How long after going on duty the car comes: the uniform change (a new ped) comes first.
 const ON_DUTY_DELAY_MS: u64 = 6000;
+
+/// How far to look for a real police car to take as the patrol car.
+const TAKE_M: f32 = 250.0;
+
+/// The nearest real police car of `model` (one of the game's police at the wheel or inside, not
+/// the helicopter, not yours): its officers are taken out and it's put on the road at `at`, facing
+/// `heading`.
+fn take_real_police_car<'g>(g: &'g Game<'_>, model: Model, at: Vec3, heading: f32) -> Option<zrox::Vehicle<'g>> {
+    let cars = g.nearby_vehicles(TAKE_M).ok()?;
+    for v in cars {
+        if v.model().ok() != Some(model) {
+            continue;
+        }
+        let Ok(inside) = v.occupants() else { continue };
+        if inside.is_empty() || !inside.iter().any(|(_, p)| game_commands::is_cop(g, p)) {
+            continue;
+        }
+        let from = v.position().map_or(0.0, |p| p.distance(at));
+        for (_, p) in inside {
+            if game_commands::is_cop(g, &p) {
+                let _ = p.entity().delete();
+            }
+        }
+        let e = v.entity();
+        if e.set_position(at).is_err() {
+            continue;
+        }
+        let _ = e.set_heading(heading);
+        let _ = e.set_velocity(Vec3::new(0.0, 0.0, 0.0));
+        zrox::log!("patrol car: took a real police car {} m away (its officers taken out)", from as u32);
+        return Some(v);
+    }
+    zrox::log!("patrol car: no real police car of that model within {TAKE_M} m: a new one");
+    None
+}
 
 /// Shift+K: the car you're in becomes your patrol car, model and every installed part (paint,
 /// livery, light bar ...). K and going on duty bring one like it from then on.
@@ -87,6 +124,7 @@ fn register(m: &mut Mod) {
         need_duty: m.setting_bool("only_on_duty").unwrap_or(true),
         learn: m.setting_bool("learn_from_police").unwrap_or(true),
         on_duty: m.setting_bool("bring_on_duty").unwrap_or(true),
+        take_real: m.setting_bool("take_real_police_car").unwrap_or(true),
     });
     let state = Rc::new(RefCell::new(State::default()));
 
@@ -216,8 +254,16 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
             (here + ahead * 6.0 + right * 3.0 + Vec3::new(0.0, 0.0, 0.5), heading)
         }
     };
-    // While the model streams in this returns ModelStreaming and Z-ROX runs the action again.
-    let car = g.spawn_vehicle(pick.model, at, heading)?;
+    // A real police car of that model near you first: its livery, light bar and lights are the
+    // game's own, which a spawned one doesn't get (the game doesn't tell which parts make the
+    // police look). Else a new one. While the model streams in spawn_vehicle returns
+    // ModelStreaming and Z-ROX runs the action again.
+    let real = if cfg.take_real { take_real_police_car(g, pick.model, at, heading) } else { None };
+    let is_real = real.is_some();
+    let car = match real {
+        Some(v) => v,
+        None => g.spawn_vehicle(pick.model, at, heading)?,
+    };
     let handle = car.handle()?;
 
     // Only now that the new one is out: the old one goes, wherever it is.
@@ -264,7 +310,11 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
     });
 
     zrox::log!("patrol car: {} ({})", pick.label(), pick.model);
-    g.notify(&format!("Patrol car: {}.", pick.label()))?;
+    if is_real {
+        g.notify(&format!("Patrol car: a police {}, brought over.", pick.label()))?;
+    } else {
+        g.notify(&format!("Patrol car: {}. (No police one near: a plain one.)", pick.label()))?;
+    }
     g.emit("teneight.patrol_car", Args::new().with(pick.label().as_str()))?;
     Ok(())
 }
