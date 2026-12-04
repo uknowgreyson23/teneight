@@ -1,4 +1,4 @@
-TenEight v0.2.2
+TenEight v0.3.0
 ===============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
@@ -10,7 +10,7 @@ delete it yourself.
 
 Install
 -------
-The easy way: run TenEight-Setup-v0.2.2.exe (from the same releases page). It finds the game,
+The easy way: run TenEight-Setup-v0.3.0.exe (from the same releases page). It finds the game,
 makes the mods folder if there isn't one, puts TenEight in <game folder>\mods\ten_eight\, and
 can make shortcuts and your ID cards. Remove it again from Settings > Apps > Installed apps.
 
@@ -48,9 +48,33 @@ Keys (change them in the .toml files, open them in Notepad):
     T        in your car: pull over the car in front (see Traffic stops)
     Y        write a citation at a traffic stop (Shift+Y: a written warning)
     J, G, H  lights, siren, horn in your car (see Lights and sirens)
+    Ctrl+M   where you are, in game positions (for the CAD map)
     F10      end the shift / start it again
 
 On duty the police don't come after you.
+
+
+The CAD (Spillman CAD)
+----------------------
+TenEight links the game to Spillman CAD 6.3 on this PC: your unit logs on when you go on duty
+and moves on the CAD map, your traffic stops and stops on foot become calls with you on scene
+(ID checks, citations, cuffs and releases written into them, closed as CIT, WARN, ARR or ADV),
+and a call dispatched to your unit in the CAD sets your waypoint in the game.
+
+1. Link it once: setup does it for you if it finds Spillman CAD, or close the CAD, open the cad
+   folder here, right-click > Open in Terminal, and run:
+
+     powershell -ExecutionPolicy Bypass -File .\Link-SpillmanCAD.ps1
+
+   (-Remove undoes it; the CAD's pages are kept as they were in .teneight-backup files.)
+2. Open TenEight.exe (it runs the link while it's open), then Spillman CAD, then go on duty.
+
+Your call sign is unit in TenEight.Cad.toml (1-ADAM-12 to start with).
+
+The map: your positions are put on Miami, so the CAD's map shows the real streets. For the game's
+own map, export it from your game as cad\vice_city_map.png and set map_world in
+TenEight.Cad.toml to the game positions of its left, bottom, right and top edges (Ctrl+M in the
+game shows where you are).
 
 
 Lights and sirens (ELS)
@@ -147,6 +171,9 @@ TenEight.Detain.asi     stop, detain, release
 TenEight.Backup.asi     call backup
 TenEight.Traffic.asi    traffic stops
 TenEight.ELS.asi        lights and sirens
+TenEight.Cad.asi        the CAD link (your unit and what you do, for Spillman CAD)
+cad\                    Link-SpillmanCAD.ps1, and your vice_city_map.png if you export one
+cadink-spillmancad.ps1 links spillman cad to the game
 TenEight.*.toml         the settings and keys of each part
 CHANGELOG.txt           what changed in each version
 VERSION.txt             which version this is
@@ -171,6 +198,9 @@ zrox.log (and mods\*.log) next to the game say what each part did.
 - "Get out of the car to change": changing into the uniform only works on foot.
 - Arrests go wrong (no cuffs, you get stuck in the arrest, odd moves): set game_commands = false
   in TenEight.Detain.toml. Stops then work as before, with a shove for a tackle and no cuffs.
+- The CAD shows nothing from the game: TenEight.exe has to be open (its status line says "The
+  CAD link is on"), and the CAD linked (cad\Link-SpillmanCAD.ps1). If another program uses port
+  8190, close it.
 - The ELS lights don't show: set draw_as_script = false in TenEight.ELS.toml. No siren sound:
   zrox.log says whether Windows' sound player was found ("siren: ...").
 - A pulled-over driver acts oddly (hands up wrong, or not at all): set game_commands = false in

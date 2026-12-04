@@ -1,7 +1,7 @@
 [package]
 name = "teneight-traffic"
 description = "TenEight: traffic stops (pull a car over, ticket or warning)."
-version = "0.2.2"
+version = "0.3.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false

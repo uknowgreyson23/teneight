@@ -56,3 +56,18 @@ Each part reads `[keys]` and `[mod]` from its `TenEight.<Part>.toml` next to the
 launcher passes them in). The ID check reads its card files from `<game folder>\mods\ten_eight\`
 (its crate is named `ten_eight` for that reason). The uniform is kept in
 `<game folder>\mods\teneight-uniform\store.txt`.
+
+## The CAD link
+
+TenEight.Cad writes two files in `<game folder>\mods\teneight-cad\`, which TenEight.exe passes on
+at `http://127.0.0.1:8190` (this PC only, with CORS so a CAD's pages can read it):
+
+| Path | What |
+| --- | --- |
+| `GET /live` | `{"connected": bool, "live": {...}}`: game `gta6`, `onDuty`, `unit`, `officer`, `badge`, `x`, `y`, `z`, `heading` (degrees, north 0, clockwise), `inVehicle`, `speed` (m/s), `lights` (ELS stage), `siren`, `trafficStop`, `holding`, `date`, `clock`. `connected` is false once the game hasn't written it for 5 seconds. |
+| `GET /events` | `{"events": [...]}`: the last hundred TenEight events, each `seq`, `kind` (the event name without `teneight.`), `args` (as text), `x`, `y`, `clock`. `seq` starts over when the game does. |
+| `POST /command` | One JSON object for the game: `{"cmd":"waypoint","x":..,"y":..}`, `{"cmd":"clear_waypoint"}`, `{"cmd":"notify","text":".."}`. |
+| `GET /map.json`, `/map.png` | Whether there's a Vice City map image (`cad\vice_city_map.png`) and the game positions of its edges (`map_world` in TenEight.Cad.toml). |
+| `GET /teneight-cad-link.js` | The Spillman CAD side of the link (`cad-link/teneight-cad-link.js`). |
+
+Any other CAD or MDT can use the same link.

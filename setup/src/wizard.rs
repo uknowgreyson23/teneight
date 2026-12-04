@@ -52,6 +52,7 @@ const ID_START: usize = 232;
 const ID_CARDS: usize = 233;
 const ID_LAUNCH: usize = 234;
 const ID_KEEP: usize = 235;
+const ID_CAD: usize = 236;
 
 const WM_PROGRESS: u32 = WM_APP + 2;
 const EN_CHANGED: usize = 0x0300;
@@ -78,6 +79,7 @@ const CONTROLS: &[(usize, R, &[Page])] = &[
     (ID_TEX, r(58, 304, 560, 328), &[Page::Extras]),
     (ID_BROWSE_TEX, r(576, 300, 692, 334), &[Page::Extras]),
     (ID_LAUNCH, r(28, 398, 692, 424), &[]),
+    (ID_CAD, r(28, 372, 692, 398), &[Page::Extras]),
     (ID_KEEP, r(28, 262, 692, 288), &[Page::Remove]),
 ];
 
@@ -100,6 +102,9 @@ struct Ui {
     desktop: bool,
     start_menu: bool,
     cards: bool,
+    /// Spillman CAD, if it's installed, and whether to link it.
+    cad: Option<PathBuf>,
+    link_cad: bool,
     launch: bool,
     keep: bool,
     paper: HBRUSH,
@@ -233,6 +238,8 @@ pub fn run(uninstall: bool) {
                 desktop: true,
                 start_menu: true,
                 cards: false,
+                cad: install::spillman_cad(),
+                link_cad: true,
                 launch: true,
                 keep: true,
                 paper: CreateSolidBrush(PAPER),
@@ -282,9 +289,13 @@ fn refresh() {
     let p = page();
     let ok = !RUNNING.load(Ordering::Relaxed) && !FAILED.load(Ordering::Relaxed) && !PROGRESS.lock().unwrap().is_empty();
     let (choose, cards) = with(|u| (u.choose_mods, u.cards)).unwrap_or((false, false));
+    let has_cad = with(|u| u.cad.is_some()).unwrap_or(false);
     unsafe {
         for &(id, _, pages) in CONTROLS {
             let mut show = pages.contains(&p);
+            if id == ID_CAD {
+                show = show && has_cad;
+            }
             if id == ID_LAUNCH {
                 show = p == Page::Work && ok;
             }
@@ -334,7 +345,8 @@ fn next() {
         Page::Mods => go(Page::Extras),
         Page::Extras => {
             let (desktop, start_menu, cards) = with(|u| (u.desktop, u.start_menu, u.cards)).unwrap_or_default();
-            let plan = Plan { mods: mods(), desktop, start_menu, textures: cards.then(textures) };
+            let link_cad = with(|u| u.cad.clone().filter(|_| u.link_cad)).flatten();
+            let plan = Plan { mods: mods(), desktop, start_menu, textures: cards.then(textures), link_cad };
             with(|u| u.plan = Some(plan));
             go(Page::Ready)
         }
@@ -583,6 +595,9 @@ unsafe fn draw_page(dc: HDC) {
                 rows.push(("Moved over", format!("{}, with your settings and cards", old.display())));
             }
             rows.push(("Shortcuts", shortcuts.to_string()));
+            if let Some(cad) = &plan.link_cad {
+                rows.push(("Spillman CAD", format!("Linked to the game ({})", cad.display())));
+            }
             rows.push((
                 "ID cards",
                 match &plan.textures {
@@ -707,7 +722,7 @@ unsafe fn draw_control(di: &DRAWITEMSTRUCT) {
     let pressed = di.itemState & ODS_SELECTED != 0;
     let enabled = di.itemState & ODS_DISABLED == 0;
     let one = DT_CENTER | DT_VCENTER | DT_SINGLELINE;
-    let Some(u) = with(|u| (u.choose_mods, u.desktop, u.start_menu, u.cards, u.launch, u.keep)) else { return };
+    let Some(u) = with(|u| (u.choose_mods, u.desktop, u.start_menu, u.cards, u.launch, u.keep, u.link_cad)) else { return };
     match di.CtlID as usize {
         ID_NEXT => {
             fill(dc, &rc, if !enabled { RULE } else if pressed { NAVY_DOWN } else { NAVY });
@@ -731,6 +746,7 @@ unsafe fn draw_control(di: &DRAWITEMSTRUCT) {
         ID_DESKTOP => tick(dc, rc, u.1, enabled, "A shortcut on the desktop"),
         ID_START => tick(dc, rc, u.2, enabled, "A shortcut in the Start menu"),
         ID_CARDS => tick(dc, rc, u.3, enabled, "Make my ID cards now"),
+        ID_CAD => tick(dc, rc, u.6, enabled, "Link Spillman CAD to the game (it's installed on this PC)"),
         ID_LAUNCH => tick(dc, rc, u.4, enabled, "Open TenEight now"),
         ID_KEEP => tick(dc, rc, u.5, enabled, "Keep my settings, signature and ID cards"),
         _ => {}
@@ -777,12 +793,13 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                     with(|u| u.choose_mods = id == ID_CHOOSE);
                     refresh();
                 }
-                ID_DESKTOP | ID_START | ID_CARDS | ID_LAUNCH | ID_KEEP => {
+                ID_DESKTOP | ID_START | ID_CARDS | ID_LAUNCH | ID_KEEP | ID_CAD => {
                     with(|u| {
                         let f = match id {
                             ID_DESKTOP => &mut u.desktop,
                             ID_START => &mut u.start_menu,
                             ID_CARDS => &mut u.cards,
+                            ID_CAD => &mut u.link_cad,
                             ID_LAUNCH => &mut u.launch,
                             _ => &mut u.keep,
                         };

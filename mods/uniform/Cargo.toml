@@ -1,7 +1,7 @@
 [package]
 name = "teneight-uniform"
 description = "TenEight: dress as a police officer (copies the uniform of one)."
-version = "0.2.2"
+version = "0.3.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false

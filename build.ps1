@@ -26,7 +26,8 @@ $parts = @(
     @('detain', 'teneight_detain', 'TenEight.Detain'),
     @('backup', 'teneight_backup', 'TenEight.Backup'),
     @('traffic', 'teneight_traffic', 'TenEight.Traffic'),
-    @('els', 'teneight_els', 'TenEight.ELS')
+    @('els', 'teneight_els', 'TenEight.ELS'),
+    @('cad', 'teneight_cad', 'TenEight.Cad')
 )
 
 foreach ($p in $parts) {
@@ -53,6 +54,8 @@ Copy-Item (Join-Path $root 'config\*.toml') $out
 Copy-Item (Join-Path $root 'config\README.txt') $out
 Copy-Item (Join-Path $root 'CHANGELOG.md') (Join-Path $out 'CHANGELOG.txt')
 Copy-Item (Join-Path $root 'tools\Make-IdCard.ps1') (Join-Path $out 'ids')
+New-Item -ItemType Directory -Force (Join-Path $out 'cad') | Out-Null
+Copy-Item (Join-Path $root 'tools\Link-SpillmanCAD.ps1') (Join-Path $out 'cad')
 Set-Content -Path (Join-Path $out 'VERSION.txt') -Value "TenEight $version" -Encoding ascii
 $zip = Join-Path $root "dist\TenEight-$version.zip"
 if (Test-Path $zip) { Remove-Item $zip }

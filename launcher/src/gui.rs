@@ -177,10 +177,12 @@ pub fn run() {
         }
         rebuild();
 
-        status(if kit::game_dir().is_some() {
-            "Fill in your details, start the game, then go on duty."
+        // The CAD link (Spillman CAD talks to it) runs as long as this window is open.
+        let cad = if crate::link::start() { " The CAD link is on." } else { "" };
+        status(&if kit::game_dir().is_some() {
+            format!("Fill in your details, start the game, then go on duty.{cad}")
         } else {
-            "TenEight isn't in the game's mods folder. Run TenEight Setup to put it there."
+            "TenEight isn't in the game's mods folder. Run TenEight Setup to put it there.".to_string()
         });
         ShowWindow(hwnd, SW_SHOW);
         UpdateWindow(hwnd);

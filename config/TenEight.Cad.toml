@@ -1,0 +1,14 @@
+# TenEight CAD link: your unit and what you do, for Spillman CAD (see README.txt, "The CAD").
+
+[keys]
+# Shows where you are in game positions (and writes it to zrox.log): for map_world below.
+where_am_i = "Ctrl+M"
+
+[mod]
+# Your unit's call sign on the CAD board.
+unit = "1-ADAM-12"
+# The Vice City map image (cad\vice_city_map.png next to TenEight.exe): the game positions of its
+# left, bottom, right and top edges, "left,bottom,right,top". Stand at the image's corners (or
+# any two far-apart places you can find on it) and press Ctrl+M to read them. Left empty, the
+# CAD shows the real map of Miami with your unit on it.
+map_world = ""

@@ -6,7 +6,7 @@ them, call backup.
 
 10-8 is radio code for "in service". Up to v0.0.3 this was called Badge305.
 
-**Status: v0.2.2, early.** What's in it:
+**Status: v0.3.0, early.** What's in it:
 
 | Part | Key | What it does |
 | --- | --- | --- |
@@ -19,9 +19,10 @@ them, call backup.
 | `TenEight.Detain.asi` | U, L | Stop someone (hands up), arrest them the way the game's police do (handcuffs; they walk behind you), tackle anyone who runs, put them in the back of the car, let them go. |
 | `TenEight.Backup.asi` | B | Two officers in your uniform, armed. They stay with you and fight for you. |
 | `TenEight.ELS.asi` | J, G, 1-4, H, N, P | Emergency lights and sirens: light stages, flash patterns, wig-wag headlights, cruise, takedown and scene lights, wail / yelp / phaser / hi-lo and an air horn, traffic pulling over, a control panel. |
+| `TenEight.Cad.asi` | Ctrl+M | The CAD link: your unit and everything you do, live in Spillman CAD (calls opened and closed for your stops, ID checks, citations and arrests; your unit on the map; calls dispatched to you set your waypoint). |
 | `TenEight.Traffic.asi` | T, Y, Shift+Y | Traffic stops: T behind a car pulls it over to the shoulder. Walk up, check their license, order them out; Y writes an eSummons-style citation under the Florida Statutes, Shift+Y a written warning. Some floor it. |
 
-Callouts, a radio and arrests at the station are planned. See
+Callouts, a radio and booking at the station are planned. See
 [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## The launcher
@@ -38,6 +39,32 @@ U next to someone stops them: they put their hands up and wait. U again and they
 arrest: you cuff them the way the game's own police do, and they walk a step behind you from
 then on. U next to a car puts them in the back, and L lets them go (cuffs off). Anyone who runs,
 whether from a stop or just legging it past you, gets tackled: catch up and press U.
+
+## The CAD
+
+TenEight links GTA VI to Spillman CAD 6.3 (Personal), the CAD you run beside the game. It isn't
+part of TenEight; TenEight talks to the copy you have installed.
+
+- Go on duty and your unit logs on in the CAD. It moves on the CAD's map as you drive.
+- Pull a car over and a TRAFFIC STOP call opens with you on scene. The ID check goes into it
+  (with any warrant), and so do the citation number and amount. The call closes with the right
+  disposition (CIT, WARN).
+- Stop someone on foot and a SUSPICIOUS call opens. The ID check, the cuffs, the back seat and
+  the release go into it, and it closes as ARR or ADV. Runners, tackles and backup are noted too.
+- Dispatch a call with a location to your unit in the CAD and the game sets your waypoint there
+  and tells you what it is.
+- The CAD's maps show Vice City. Your positions are placed on Miami, since Leonida is Florida.
+  Export the game's map as `cad\vice_city_map.png`, set `map_world` in `TenEight.Cad.toml` (Ctrl+M
+  in the game reads positions), and the map becomes the game's own.
+
+How it fits together:
+- `TenEight.Cad.asi` in the game writes your unit and what happens.
+- TenEight.exe passes that on at `http://127.0.0.1:8190`, on this PC only.
+- A small script in the CAD's pages, added by setup or `cad\Link-SpillmanCAD.ps1`, turns it into
+  the CAD's own actions.
+
+Close TenEight.exe and the CAD works as it always did. `Link-SpillmanCAD.ps1 -Remove` takes the
+script out again.
 
 ## Lights and sirens
 
@@ -129,7 +156,7 @@ TenEight doesn't touch game files or saves. Everything happens in memory while t
 
 ## Install
 
-Download `TenEight-Setup-v0.2.2.exe` from the releases and run it. It finds the game (or you
+Download `TenEight-Setup-v0.3.0.exe` from the releases and run it. It finds the game (or you
 point it there), makes the mods folder if there isn't one or lets you pick it, and puts TenEight
 in `<game folder>\mods\ten_eight\`. It can also make the desktop and Start menu shortcuts, and
 your ID cards if you've exported the card textures. An older TenEight in `mods\TenEight` is moved
@@ -138,7 +165,7 @@ Installed apps.
 
 ![TenEight Setup](docs/screenshots/setup.png)
 
-Without setup: extract the `ten_eight` folder from `TenEight-v0.2.2.zip` into
+Without setup: extract the `ten_eight` folder from `TenEight-v0.3.0.zip` into
 `<game folder>\mods\`.
 
 Then start the game, load into the story, run `TenEight.exe` and click **Go on duty**.
@@ -158,7 +185,7 @@ Layout:
 
 | Path | What |
 | --- | --- |
-| `launcher/` | TenEight.exe (Win32 window, links and hooks the mods into the running game); `res/teneight.ico` |
+| `launcher/` | TenEight.exe (Win32 window, links and hooks the mods into the running game; `link.rs` is the CAD link server); `res/teneight.ico` |
 | `setup/` | TenEight-Setup.exe, the install wizard; `build.rs` packs `dist\ten_eight` into it |
 | `mods/duty/` | TenEight.Duty.asi |
 | `mods/uniform/` | TenEight.Uniform.asi |
@@ -169,6 +196,8 @@ Layout:
 | `mods/backup/` | TenEight.Backup.asi |
 | `mods/traffic/` | TenEight.Traffic.asi |
 | `mods/els/` | TenEight.ELS.asi (`siren.rs` makes the siren tones) |
+| `mods/cad/` | TenEight.Cad.asi, the game side of the CAD link |
+| `cad-link/` | `teneight-cad-link.js`, the Spillman CAD side (TenEight.exe serves it; `tools/Link-SpillmanCAD.ps1` adds it to the CAD) |
 | `mods/shared/` | `game_commands.rs`: game commands from the GTA VI NativeDB, used by detain, traffic stops and ELS |
 | `config/` | default settings and the player README |
 | `docs/` | how the uniform works, events and exports for other mods, the card pictures |

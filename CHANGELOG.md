@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.3.0
+
+- **The CAD: GTA VI linked to Spillman CAD 6.3.** With TenEight.exe open, the CAD you run beside
+  the game follows what you do:
+  - Your unit logs on when you go on duty (off when you go off) and moves on the CAD map.
+  - A traffic stop opens a TRAFFIC STOP call with you on scene. The ID check, the citation number
+    and amount (or the written warning) go into it, and it closes as CIT or WARN.
+  - A stop on foot opens a SUSPICIOUS call: ID check, cuffs, back seat, release, closed as ARR or
+    ADV. Runners, tackles and backup requests are noted in whatever call is open.
+  - A call dispatched to your unit in the CAD sets your waypoint in the game and tells you what
+    it is.
+  - The CAD's maps show Vice City. Positions are placed on Miami (Leonida is Florida). With the
+    game's map exported as `cad\vice_city_map.png` and `map_world` set in `TenEight.Cad.toml`, the
+    map itself becomes Vice City.
+- New part `TenEight.Cad.asi` (the game side), the link server in TenEight.exe
+  (`http://127.0.0.1:8190`, this PC only), and `cad\Link-SpillmanCAD.ps1`, which adds the link
+  script to the installed CAD's pages (with backups; `-Remove` undoes it). Setup offers to link
+  Spillman CAD when it finds it installed.
+- Ctrl+M in the game shows where you are in game positions, for lining up the map.
+- New export `ten_eight` / `officer` (your name and badge number).
+- Spillman CAD isn't part of TenEight and nothing of it is in the repository or the release;
+  TenEight links the copy you have installed.
+
 ## v0.2.2
 
 - **ELS, emergency lights and sirens** (`TenEight.ELS.asi`), for your patrol car or any police

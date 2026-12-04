@@ -54,7 +54,7 @@ fn quiet(args: &[String]) -> i32 {
         say(&format!("no game_scarlett_master.exe in {}", game.display()));
         return 1;
     }
-    let plan = install::Plan { mods: game.join("mods"), desktop: false, start_menu: false, textures: None };
+    let plan = install::Plan { mods: game.join("mods"), desktop: false, start_menu: false, textures: None, link_cad: None };
     for step in plan.steps() {
         match plan.run(step) {
             Ok(note) => say(&format!("{}: {note}", step.label())),

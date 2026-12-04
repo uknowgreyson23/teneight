@@ -37,6 +37,8 @@ pub struct Plan {
     pub start_menu: bool,
     /// A folder of exported card textures to make the ID cards from.
     pub textures: Option<PathBuf>,
+    /// Link Spillman CAD (installed there) to the game through TenEight.
+    pub link_cad: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -47,6 +49,7 @@ pub enum Step {
     Uninstaller,
     Shortcuts,
     Cards,
+    Cad,
 }
 
 impl Step {
@@ -58,6 +61,7 @@ impl Step {
             Step::Uninstaller => "Add it to Installed apps",
             Step::Shortcuts => "Make the shortcuts",
             Step::Cards => "Make the ID cards",
+            Step::Cad => "Link Spillman CAD",
         }
     }
 }
@@ -85,6 +89,9 @@ impl Plan {
         s.push(Step::Uninstaller);
         if self.desktop || self.start_menu {
             s.push(Step::Shortcuts);
+        }
+        if self.link_cad.is_some() {
+            s.push(Step::Cad);
         }
         if self.textures.is_some() {
             s.push(Step::Cards);
@@ -187,8 +194,30 @@ impl Plan {
                 let n = last.strip_prefix("Wrote ").and_then(|r| r.split(' ').next()).unwrap_or("the");
                 Ok(format!("{n} made"))
             }
+            Step::Cad => {
+                let cad = self.link_cad.as_ref().ok_or("no Spillman CAD")?;
+                let script = dest.join("cad").join("Link-SpillmanCAD.ps1");
+                let (ok, last) = powershell(&["-File", &script.display().to_string(), "-Cad", &cad.display().to_string()])?;
+                if !ok {
+                    return Err(format!("Couldn't link Spillman CAD: {last}"));
+                }
+                Ok("linked".into())
+            }
         }
     }
+}
+
+/// Spillman CAD, if it's installed (in the user's Programs folder).
+pub fn spillman_cad() -> Option<PathBuf> {
+    let root = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Programs");
+    let mut found: Vec<PathBuf> = std::fs::read_dir(&root)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("Spillman CAD")) && p.join("SpillmanCAD.exe").is_file())
+        .collect();
+    found.sort();
+    found.pop()
 }
 
 /// Brings your files from an older install (settings, signature, store, ID cards and textures)

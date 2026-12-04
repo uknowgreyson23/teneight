@@ -195,6 +195,12 @@ fn register(m: &mut Mod) {
         move |g, a| write_citation(g, &c, &s, a),
     );
 
+    let c = cfg.clone();
+    m.export("officer", "-> your name and badge number (TenEight.exe's, or made up and kept)", move |g, _| {
+        let (name, badge) = officer(g, &c);
+        Ok(Args::new().with(name.as_str()).with(badge.as_str()))
+    });
+
     let s = state.clone();
     m.on_unload(move |g| {
         hide(g, &mut s.borrow_mut().shown);

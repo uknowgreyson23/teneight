@@ -19,6 +19,8 @@ mod gui;
 mod inject;
 mod kit;
 #[cfg(windows)]
+mod link;
+#[cfg(windows)]
 mod picture;
 mod profile;
 #[cfg(windows)]
