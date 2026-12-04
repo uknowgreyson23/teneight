@@ -5,7 +5,7 @@
 # and every shift after that starts in it.
 
 [keys]
-# Copy the uniform of the person next to you (and change into it).
+# Copy the uniform of the nearest police officer, within 80 m (and change into it).
 copy_uniform = "O"
 # Put the uniform on / take it off.
 uniform_on_off = "Ctrl+O"

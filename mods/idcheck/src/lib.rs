@@ -533,7 +533,7 @@ fn show(
         st.shown.serial
     };
     let make = |tag: &str, img: &Image| -> Result<(RuntimeTexture, u32)> {
-        let name = format!("teneight_{tag}_{serial}");
+        let name = format!("teneight_{tag}_{serial}_{:x}", g.now_ms());
         let t = g.create_texture(&name, img.width, img.height, &img.rgba)?;
         state.borrow_mut().shown.textures.push(t);
         Ok((t, hash(&name)))

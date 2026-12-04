@@ -41,6 +41,10 @@ const CHANGE_WAIT_MS: u64 = 60_000;
 const POLL_MS: u64 = 300;
 /// How far O (and going on duty with no uniform yet) looks for a police officer to copy.
 const COP_SEARCH_M: f32 = 80.0;
+/// The model of an officer of the game's police (COP group), copied on 2026-12-04, whose uniform
+/// showed in full: used to start a shift as a cop when no uniform was copied yet and no officer
+/// is near.
+const KNOWN_OFFICER: u64 = 0x36cb_5213_a451_39f9;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -109,10 +113,15 @@ fn register(m: &mut Mod) {
         }
         match saved(g, &c, &s) {
             Some(u) => put_on(g, &c, &s, u),
-            // No uniform yet: copy an officer if there's one about.
+            // No uniform yet: copy an officer if there's one about, else the officer model seen
+            // on this game's police (in its own clothes), so a shift always starts as a cop.
             None => match officer(g, &c, false)? {
                 Some((cop, _)) => save_from(g, &c, &s, &cop),
-                None => g.notify("No uniform yet: press O near a police officer to copy theirs."),
+                None => {
+                    zrox::log!("uniform: no officer near: the known officer model {:#018x}", KNOWN_OFFICER);
+                    g.notify("No officer near to copy: in the standard police model. O next to an officer copies theirs.")?;
+                    put_on(g, &c, &s, Uniform { model: Model::from_hash(KNOWN_OFFICER), items: Vec::new() })
+                }
             },
         }
     });
@@ -127,7 +136,9 @@ fn register(m: &mut Mod) {
 
     let (c, s) = (cfg.clone(), state.clone());
     m.export("will_dress", "-> true if going on duty changes you into the uniform", move |g, _| {
-        let yes = c.on_duty && !s.borrow().wearing && saved(g, &c, &s).is_some();
+        // A shift always ends up in a uniform now (copied, saved or the known officer model).
+        let _ = saved(g, &c, &s);
+        let yes = c.on_duty && !s.borrow().wearing;
         Ok(Args::new().with(yes))
     });
 
@@ -157,9 +168,14 @@ fn saved(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Option<Unifo
         let store = g.store();
         let model = store.get("model").as_deref().and_then(parse_hex).map(Model::from_hash);
         let items = store.get("outfit").map(|t| parse_items(&t)).unwrap_or_default();
-        let u = model.map(|model| Uniform { model, items });
-        if let Some(u) = &u {
-            zrox::log!("saved uniform: {} with {} pieces", u.model, u.items.len());
+        // Up to v0.3.6 O copied anyone when no officer was near, so a saved look may be a
+        // civilian's: only one marked as copied from a police officer counts.
+        let from_cop = store.get("from_cop").is_some_and(|v| v.trim() == "1");
+        let u = model.filter(|_| from_cop).map(|model| Uniform { model, items });
+        match (&u, model) {
+            (Some(u), _) => zrox::log!("saved uniform: {} with {} pieces", u.model, u.items.len()),
+            (None, Some(m)) => zrox::log!("saved look {m} wasn't copied from a police officer: not used"),
+            (None, None) => {}
         }
         state.borrow_mut().saved = Some(u);
     }
@@ -177,8 +193,8 @@ fn copy(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
     if state.borrow().busy {
         return Ok(());
     }
-    let Some((them, far)) = officer(g, cfg, true)? else {
-        return g.notify("No police officer around. Stand next to one (or anyone to copy), then press O.");
+    let Some((them, far)) = officer(g, cfg, false)? else {
+        return g.notify("No police officer within 80 m to copy. Find one, then press O.");
     };
     if far > cfg.reach {
         g.notify(&format!("Copying the officer {far:.0} m away."))?;
@@ -227,6 +243,8 @@ fn save_from(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, them: &zrox
     let store = g.store();
     store.set("model", format!("{:#018x}", model.hash()))?;
     store.set("outfit", items_text(&items))?;
+    // Only police officers are copied (officer() with anyone = false).
+    store.set("from_cop", "1")?;
     store.save()?;
     zrox::log!("uniform copied: {model}, {} pieces: {}", items.len(), items_text(&items));
     let u = Uniform { model, items };

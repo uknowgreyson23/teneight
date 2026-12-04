@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.7
+
+- **Every shift starts as a cop.** O used to copy anyone when no officer was near, so the saved
+  "uniform" could be a civilian's, and going on duty made you that civilian. Now only police
+  officers (the game's COP group, within 80 m) are copied, and a look saved by an older version
+  is only used if it was copied from one. With no officer near and no uniform yet, you start in
+  the officer model of the game's police (the one whose uniform showed in full in testing).
+- **The DETAIN prompt, the ELS panel and the ID cards show again after TenEight is loaded a
+  second time into the same game** (going on duty again after restarting TenEight.exe). Their
+  pictures kept the names of the first load, and the game refused a second picture of the same
+  name ("a texture dictionary by that name is loaded"), so the prompt never showed.
+
 ## v0.3.6
 
 - **Messages no longer stay on screen.** On Darner the game never counted a hint's time down,

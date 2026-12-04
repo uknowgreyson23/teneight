@@ -515,7 +515,7 @@ fn panel(g: &Game<'_>, s: &mut Els, inside: bool) -> Result<()> {
         s.panel_dirty = false;
         s.panel_serial = s.panel_serial.wrapping_add(1);
         let img = draw_panel(s);
-        let name = format!("teneight_els_{}", s.panel_serial);
+        let name = format!("teneight_els_{}_{:x}", s.panel_serial, g.now_ms());
         let tex = g.create_texture(&name, img.width, img.height, &img.rgba)?;
         s.pending = Some((tex, hash(&name)));
     }

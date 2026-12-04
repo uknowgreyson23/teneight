@@ -145,7 +145,9 @@ impl Prompt {
                 return Ok(());
             }
             let img = draw(self.glyph);
-            let name = format!("teneight_detain_prompt_{}", self.glyph.tag());
+            // The game time in the name: a texture made by an earlier load of the mods in this game
+            // keeps its name, and a second one of that name is refused.
+            let name = format!("teneight_detain_prompt_{}_{:x}", self.glyph.tag(), g.now_ms());
             let tex = g.create_texture(&name, img.width, img.height, &img.rgba)?;
             self.tex = Some((tex, hash(&name)));
         }
