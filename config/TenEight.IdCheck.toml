@@ -3,21 +3,43 @@
 [keys]
 # Ask the nearest person for ID (press again to put the card away).
 ask_for_id = "I"
+# Show your own VCPD ID card (press again to put it away).
+show_badge = "Shift+I"
 
 [mod]
-# The card picture and the file that says where each value is printed, in the TenEight folder.
-# Make-IdCard.ps1 makes both from the game's blank Leonida license (see README.txt).
+# The card pictures and the files that say where each value is printed, in the TenEight folder.
+# Make-IdCard.ps1 makes all three from the game's own textures (see README.txt).
 card = "ids/leonida_license.bmp"
 layout = "ids/leonida_license.toml"
-# Colour of the printed values.
-ink = "#3a3a3e"
+liberty_card = "ids/liberty_license.bmp"
+liberty_layout = "ids/liberty_license.toml"
+officer_card = "ids/vcpd_id.bmp"
+officer_layout = "ids/vcpd_id.toml"
+# Colour of the printed values, and of the pen signatures are written in.
+ink = "#2a2a2e"
+pen = "#1f2538"
 # How long the card stays up, in seconds.
-show_seconds = 8
+show_seconds = 10
 # How close someone has to be, in metres.
 reach_m = 4
 # Width of the card on screen (the screen counts as 1920 wide).
-card_width = 700
+card_width = 640
+# How far the card is turned, in degrees (0 = straight), and whether it has a shadow.
+tilt = 2
+shadow = true
+# Show the record check (warrants, priors, license status) under the card.
+record_check = true
 # Chance a license comes back suspended, in percent.
 suspended_percent = 6
+# Chance someone is visiting from Liberty State and carries that license, in percent.
+out_of_state_percent = 12
+# Chance someone has a warrant out, in percent.
+warrant_percent = 6
 # Only while on duty (TenEight.Duty).
 only_on_duty = true
+
+# Your own ID card (Shift+I). Left empty, a name and badge number are made up the first time and
+# kept (mods\TenEight\store.txt).
+officer_name = ""
+officer_rank = "Police Officer"
+badge_number = ""
