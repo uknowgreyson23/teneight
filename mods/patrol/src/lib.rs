@@ -21,7 +21,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
-use zrox::{Args, Blip, BlipType, Game, Key, Mod, Model, Result, ScriptHandle, Vec3, VehicleModel};
+use zrox::{Args, Blip, BlipType, Chord, Error, Game, Key, Mod, Model, Result, ScriptHandle, Vec3, VehicleModel};
 
 zrox::register!(register);
 
@@ -41,6 +41,30 @@ struct Config {
     need_duty: bool,
     /// Copy real police cars seen on the road.
     learn: bool,
+    /// Bring the car when you go on duty.
+    on_duty: bool,
+}
+
+/// How long after going on duty the car comes: the uniform change (a new ped) comes first.
+const ON_DUTY_DELAY_MS: u64 = 6000;
+
+/// Shift+K: the car you're in becomes your patrol car, model and every installed part (paint,
+/// livery, light bar ...). K and going on duty bring one like it from then on.
+fn save_this_car(g: &Game<'_>) -> Result<()> {
+    let me = g.player()?;
+    let Some(car) = me.vehicle()? else {
+        return g.notify("Get in the car you want as your patrol car, then press Shift+K.");
+    };
+    let model = car.model()?;
+    let items: Vec<u32> = car.custom_items().map(|v| v.into_iter().filter(|i| i.installed).map(|i| i.hash).collect()).unwrap_or_default();
+    let text = items.iter().map(|h| format!("{h:08x}")).collect::<Vec<_>>().join(";");
+    let store = g.store();
+    store.set("police_model", format!("{:#018x}", model.hash()))?;
+    store.set("police_items", &text)?;
+    store.save()?;
+    let name = g.vehicle_models().into_iter().find(|v| v.model == model).map(|v| v.label()).unwrap_or_else(|| String::from("this car"));
+    zrox::log!("patrol car: saved your car: {name} ({model}) with {} items ({text})", items.len());
+    g.notify(&format!("{name} is your patrol car now: going on duty (or K) brings it."))
 }
 
 #[derive(Default)]
@@ -62,6 +86,7 @@ fn register(m: &mut Mod) {
         game_commands: m.setting_bool("game_commands").unwrap_or(true),
         need_duty: m.setting_bool("only_on_duty").unwrap_or(true),
         learn: m.setting_bool("learn_from_police").unwrap_or(true),
+        on_duty: m.setting_bool("bring_on_duty").unwrap_or(true),
     });
     let state = Rc::new(RefCell::new(State::default()));
 
@@ -80,6 +105,36 @@ fn register(m: &mut Mod) {
 
     let (c, s) = (cfg.clone(), state.clone());
     m.action("patrol_car", Key::K, move |g| bring(g, &c, &s));
+
+    // Shift+K in a car: that car (model, paint and parts) is your patrol car from now on.
+    m.action("save_this_car", Chord::new(Key::K).shift(), save_this_car);
+
+    // Going on duty brings the patrol car onto the road near you, once the uniform change is
+    // done. The model may need a moment to stream in, so it's tried again for a while.
+    let (c, s) = (cfg.clone(), state.clone());
+    m.on("teneight.on_duty", move |g, _| {
+        if !c.on_duty {
+            return Ok(());
+        }
+        let (c, s) = (c.clone(), s.clone());
+        let mut tries = 0;
+        g.after(ON_DUTY_DELAY_MS, move |g| {
+            let (c, s) = (c.clone(), s.clone());
+            g.every(1000, move |g| {
+                tries += 1;
+                match bring(g, &c, &s) {
+                    Err(Error::ModelStreaming) if tries < 30 => Ok(zrox::Flow::Continue),
+                    Err(e) => {
+                        zrox::log!("patrol car: on duty: {e:?}");
+                        Ok(zrox::Flow::Stop)
+                    }
+                    Ok(()) => Ok(zrox::Flow::Stop),
+                }
+            });
+            Ok(())
+        });
+        Ok(())
+    });
 
     // Other parts (TenEight.Detain) ask where the car is.
     let s = state.clone();
@@ -123,7 +178,8 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
     }
     // A real police car seen on the road (model and paint), else the list in the settings.
     learn(g, cfg);
-    let learned = if cfg.learn { learned(g) } else { None };
+    // The saved car (Shift+K, or one learned from the police) whatever learn_from_police says.
+    let learned = learned(g);
     let (pick, paint) = match learned {
         Some((model, items)) => {
             let all = g.vehicle_models();

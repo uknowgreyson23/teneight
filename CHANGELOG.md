@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.8
+
+- **No more invisible officer.** Since v0.3.5 going on duty hid "your own character" left
+  standing aside, but the handle used for it meant the player, so you went invisible (only the
+  gun showed). That's gone, and the player is made visible after changing, which also fixes a
+  game left that way.
+- **Shift+O: this look is my uniform.** The model and clothes you have on right now (whoever you
+  play as, from any mod or trainer) are saved as the uniform, exactly as they are. Every shift
+  starts in it.
+- **Shift+K: this car is my patrol car.** In a car, Shift+K saves it (model, paint, livery, light
+  bar, every installed part). K brings one like it.
+- **Going on duty brings the patrol car** onto the nearest road near you, a few seconds after the
+  uniform change (`bring_on_duty` in TenEight.Patrol.toml).
+
 ## v0.3.7
 
 - **Every shift starts as a cop.** O used to copy anyone when no officer was near, so the saved

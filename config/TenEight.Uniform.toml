@@ -9,6 +9,8 @@
 copy_uniform = "O"
 # Put the uniform on / take it off.
 uniform_on_off = "Ctrl+O"
+# The model and clothes you have on right now become your uniform, exactly as they are.
+save_my_look = "Shift+O"
 
 [mod]
 # officer: play as the officer's model, in their clothes (looks exactly like them).

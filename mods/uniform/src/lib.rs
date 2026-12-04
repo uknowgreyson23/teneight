@@ -73,8 +73,6 @@ struct State {
     busy: bool,
     /// What you wore before, in clothes mode.
     own: Vec<Item>,
-    /// Your own character, kept aside (hidden) while you play as the officer's model.
-    own_ped: Option<zrox::ScriptHandle>,
 }
 
 fn register(m: &mut Mod) {
@@ -93,6 +91,9 @@ fn register(m: &mut Mod) {
 
     let (c, s) = (cfg.clone(), state.clone());
     m.action("copy_uniform", Key::O, move |g| copy(g, &c, &s));
+
+    let s = state.clone();
+    m.action("save_my_look", Chord::new(Key::O).shift(), move |g| save_mine(g, &s));
 
     let (c, s) = (cfg.clone(), state.clone());
     m.action("uniform_on_off", Chord::new(Key::O).ctrl(), move |g| {
@@ -233,6 +234,25 @@ fn officer<'g>(g: &'g Game<'_>, cfg: &Config, anyone: bool) -> Result<Option<(zr
         }))
 }
 
+/// Shift+O: the model and clothes you have on right now become the uniform, exactly as they are
+/// (whoever you play as, from any mod or trainer). Every shift starts in it.
+fn save_mine(g: &Game<'_>, state: &Rc<RefCell<State>>) -> Result<()> {
+    let me = g.player()?;
+    let model = me.model()?;
+    let outfit = Outfit::of(g, &me)?;
+    let items = outfit.items(g);
+    outfit.release(g);
+    let store = g.store();
+    store.set("model", format!("{:#018x}", model.hash()))?;
+    store.set("outfit", items_text(&items))?;
+    // Your own choice: counts as a uniform.
+    store.set("from_cop", "1")?;
+    store.save()?;
+    zrox::log!("uniform: your own look saved: {model}, {} pieces: {}", items.len(), items_text(&items));
+    state.borrow_mut().saved = Some(Some(Uniform { model, items }));
+    g.notify("This look is your uniform now: every shift starts in it.")
+}
+
 /// Saves `them`'s look as the uniform and changes into it.
 fn save_from(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, them: &zrox::Ped<'_>) -> Result<()> {
     let model = them.model()?;
@@ -284,22 +304,13 @@ fn put_on(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, u: Uniform) ->
             return Ok(Flow::Continue);
         }
         match mode {
-            Mode::Officer => match {
-                let mine = me.handle().ok();
-                g.set_player_model(u.model).map(|()| mine)
-            } {
-                Ok(mine) => {
-                    // The game leaves your own character standing next to you: hide it until
-                    // you change back.
-                    let now = g.player().and_then(|p| p.handle()).ok();
-                    if let Some(h) = mine.filter(|&h| Some(h) != now) {
-                        if s.borrow().own_ped.is_none() {
-                            s.borrow_mut().own_ped = Some(h);
-                        }
-                        if let Some(p) = g.ped_from_handle(h) {
-                            game_commands::set_visible(g, &p, false);
-                            game_commands::keep_calm(g, &p, true);
-                        }
+            Mode::Officer => match g.set_player_model(u.model) {
+                Ok(()) => {
+                    // v0.3.5-v0.3.7 hid your own character (left standing aside) by its handle,
+                    // and that handle turned out to mean the player: you went invisible. Now the
+                    // player is made visible after the change, which also undoes that.
+                    if let Ok(p) = g.player() {
+                        game_commands::set_visible(g, &p, true);
                     }
                 }
                 Err(Error::ModelStreaming) if !give_up => return Ok(Flow::Continue),
@@ -377,12 +388,6 @@ fn dress(g: &Game<'_>, state: &Rc<RefCell<State>>, items: &[Item]) {
 }
 
 fn take_off(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
-    if let Some(h) = state.borrow_mut().own_ped.take() {
-        if let Some(p) = g.ped_from_handle(h) {
-            game_commands::set_visible(g, &p, true);
-            game_commands::keep_calm(g, &p, false);
-        }
-    }
     if g.player_model_changed() {
         g.restore_player_model()?;
     } else if cfg.mode == Mode::Clothes {

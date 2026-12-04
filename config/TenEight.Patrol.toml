@@ -3,6 +3,8 @@
 [keys]
 # Bring your patrol car (near it, says how far it is).
 patrol_car = "K"
+# In a car: that car (model, paint, parts) is your patrol car from now on.
+save_this_car = "Shift+K"
 
 [zrox]
 log_file = true
@@ -24,3 +26,5 @@ game_commands = true
 # on duty, its model and paint are saved and K brings one like it from then on. The car list
 # above is only used until then. Delete the police_model line in mods\teneight-patrol\store.txt to forget it.
 learn_from_police = true
+# Going on duty brings the patrol car onto the road near you.
+bring_on_duty = true
