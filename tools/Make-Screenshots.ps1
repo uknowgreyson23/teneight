@@ -26,7 +26,10 @@ if ($LASTEXITCODE) { throw 'card-preview failed' }
 
 New-Item -ItemType Directory -Force $Out | Out-Null
 # card-preview writes plain uncompressed PNGs; saving them again through .NET compresses them.
-$names = @{ 'leonida_license_shot.png' = 'leonida.png'; 'liberty_license_shot.png' = 'liberty.png'; 'vcpd_id_shot.png' = 'vcpd.png' }
+$names = @{
+    'leonida_license_shot.png' = 'leonida.png'; 'liberty_license_shot.png' = 'liberty.png'; 'vcpd_id_shot.png' = 'vcpd.png'
+    'liberty_license_back_shot.png' = 'liberty_back.png'; 'vcpd_id_back_shot.png' = 'vcpd_back.png'
+}
 foreach ($n in $names.Keys) {
     $src = Join-Path $tmp $n
     if (-not (Test-Path $src)) { continue }

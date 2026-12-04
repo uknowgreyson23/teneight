@@ -55,12 +55,13 @@ const SCREEN_GAP: f32 = 24.0;
 const SHOT_WIDTH: u32 = 700;
 
 /// The officer on the sample VCPD card.
-const OFFICER: [(&str, &str); 5] = [
+const OFFICER: [(&str, &str); 6] = [
     ("badge", "482913-027"),
     ("name", "Dana Whitlock"),
     ("sign", "Dana Whitlock"),
     ("sign_name", "Dana Whitlock"),
     ("rank", "Police Officer"),
+    ("back_name", "Dana Whitlock"),
 ];
 
 type Layout = Vec<(String, Slot)>;
@@ -119,6 +120,13 @@ fn all(dir: &Path, out: &Path) {
         }
         let shot = screen(&filled, record.as_ref());
         write_png(&out.join(format!("{name}_shot.png")), &resize(&shot, SHOT_WIDTH));
+        // The back, if there is one, held up leaning the other way (as when it's turned over).
+        if let Ok((bimg, blayout)) = load(&dir.join(format!("{name}_back.bmp")), &dir.join(format!("{name}_back.toml"))) {
+            let back = if name == "vcpd_id" { fill(&bimg, &blayout, officer) } else { fill(&bimg, &blayout, |k| person::field(p, k)) };
+            write_png(&out.join(format!("{name}_back.png")), &back);
+            let held = present::hold(&back, -TILT, true);
+            write_png(&out.join(format!("{name}_back_shot.png")), &resize(&held, SHOT_WIDTH));
+        }
         println!("{name}: {} {}", p.first, p.last);
         made += 1;
     }

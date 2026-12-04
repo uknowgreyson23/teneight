@@ -6,7 +6,7 @@ them, call backup.
 
 10-8 is radio code for "in service". Up to v0.0.3 this was called Badge305.
 
-**Status: v0.1.1, early.** What's in it:
+**Status: v0.2.0, early.** What's in it:
 
 | Part | Key | What it does |
 | --- | --- | --- |
@@ -15,8 +15,8 @@ them, call backup.
 | `TenEight.Uniform.asi` | O, Ctrl+O | O next to a police officer copies their uniform (model and clothes) and puts you in it; every shift after starts in it. |
 | `TenEight.Loadout.asi` | | Baton, taser and Glock, once you're in uniform. |
 | `TenEight.Patrol.asi` | K | Your patrol car, parked next to you with a blip; brought back when you've left it. |
-| `TenEight.IdCheck.asi` | I, Shift+I | The person's driver license on screen, filled in and signed, with their record check under it. Shift+I shows your own VCPD ID. |
-| `TenEight.Detain.asi` | U, L | Stop someone, detain them (they walk behind you), put them in the back of the car, let them go. Some run. |
+| `TenEight.IdCheck.asi` | I, Shift+I | The person's driver license on screen, filled in and signed, with their record check under it. Hold I to turn it over. Shift+I shows your own VCPD ID. |
+| `TenEight.Detain.asi` | U, L | Stop someone (hands up), arrest them the way the game's police do (handcuffs; they walk behind you), tackle anyone who runs, put them in the back of the car, let them go. |
 | `TenEight.Backup.asi` | B | Two officers in your uniform, armed. They stay with you and fight for you. |
 | `TenEight.Traffic.asi` | T, Y, Shift+Y | Traffic stops: T behind a car pulls it over to the shoulder. Walk up, check their license, order them out; Y writes a ticket, Shift+Y a warning. Some floor it. |
 
@@ -30,6 +30,13 @@ sign with the mouse: that's what goes on your VCPD ID card in the game (Shift+I)
 next to the form shows it as you go. Then start the game and click Go on duty.
 
 ![The TenEight launcher](docs/screenshots/launcher.png)
+
+## Arrests
+
+U next to someone stops them: they put their hands up and wait. U again and they're under
+arrest: you cuff them the way the game's own police do, and they walk a step behind you from
+then on. U next to a car puts them in the back, and L lets them go (cuffs off). Anyone who runs,
+whether from a stop or just legging it past you, gets tackled: catch up and press U.
 
 ## Traffic stops
 
@@ -62,6 +69,13 @@ from Liberty State and carries theirs. Shift+I shows your own VCPD ID.
 
 ![Your own VCPD ID card](docs/screenshots/vcpd.png)
 
+Hold I and the card turns over to its back; let go and it turns back. A tap of I puts it away.
+The backs are the game's too, with that person's details on them:
+
+![The back of a Liberty State license](docs/screenshots/liberty_back.png)
+
+![The back of your VCPD ID](docs/screenshots/vcpd_back.png)
+
 (Sample people made up by the mod, drawn by `tools/card-preview` with the same code.)
 
 The cards are the game's own: the blank Leonida license, Lucia's Liberty State license and the
@@ -88,7 +102,7 @@ TenEight doesn't touch game files or saves. Everything happens in memory while t
 
 ## Install
 
-Download `TenEight-Setup-v0.1.1.exe` from the releases and run it. It finds the game (or you
+Download `TenEight-Setup-v0.2.0.exe` from the releases and run it. It finds the game (or you
 point it there), makes the mods folder if there isn't one or lets you pick it, and puts TenEight
 in `<game folder>\mods\ten_eight\`. It can also make the desktop and Start menu shortcuts, and
 your ID cards if you've exported the card textures. An older TenEight in `mods\TenEight` is moved
@@ -97,7 +111,7 @@ Installed apps.
 
 ![TenEight Setup](docs/screenshots/setup.png)
 
-Without setup: extract the `ten_eight` folder from `TenEight-v0.1.1.zip` into
+Without setup: extract the `ten_eight` folder from `TenEight-v0.2.0.zip` into
 `<game folder>\mods\`.
 
 Then start the game, load into the story, run `TenEight.exe` and click **Go on duty**.
@@ -127,7 +141,7 @@ Layout:
 | `mods/detain/` | TenEight.Detain.asi |
 | `mods/backup/` | TenEight.Backup.asi |
 | `mods/traffic/` | TenEight.Traffic.asi |
-| `mods/shared/` | `game_commands.rs`: game commands from the GTA VI NativeDB, used by traffic stops |
+| `mods/shared/` | `game_commands.rs`: game commands from the GTA VI NativeDB, used by detain and traffic stops |
 | `config/` | default settings and the player README |
 | `docs/` | how the uniform works, events and exports for other mods, the card pictures |
 | `tools/` | Make-IdCard.ps1, card-preview, Make-Screenshots.ps1, make-font.ps1, make-icon.ps1 |

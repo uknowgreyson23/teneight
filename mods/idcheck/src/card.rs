@@ -92,18 +92,23 @@ pub struct Slot {
     pub ink: Option<[u8; 3]>,
     /// `x` is where the text ends rather than starts.
     pub right: bool,
+    /// `x` is the middle of the text.
+    pub center: bool,
+    /// Every letter takes the same room, like the machine-readable lines on the back of a card.
+    pub mono: bool,
 }
 
 impl Slot {
     /// A slot for plain text drawn by code (the record panel).
     pub fn text(x: f32, y: f32, h: f32, style: Style) -> Slot {
-        Slot { x, y, h, w: 0.0, style, squeeze: 1.0, spacing: 0.0, ink: None, right: false }
+        Slot { x, y, h, w: 0.0, style, squeeze: 1.0, spacing: 0.0, ink: None, right: false, center: false, mono: false }
     }
 }
 
 /// `name = "x,y,h,w,style,width,spacing,ink,align"` lines (the layout file); anything else is
 /// ignored. Only the first four are needed: style is bold (the default), semibold, regular,
-/// script or sign; width 1 = as drawn; spacing 0; ink empty = the card's; align left or right.
+/// script or sign; width 1 = as drawn; spacing 0; ink empty = the card's; align left, right, center
+/// or mono (left, every letter the same width).
 pub fn read_layout(text: &str) -> Vec<(String, Slot)> {
     let mut out = Vec::new();
     for line in text.lines() {
@@ -129,8 +134,9 @@ pub fn read_layout(text: &str) -> Vec<(String, Slot)> {
         let squeeze = parts.get(5).and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0.2 && *v <= 2.0).unwrap_or(1.0);
         let spacing = parts.get(6).and_then(|v| v.parse::<f32>().ok()).filter(|v| *v >= -0.5 && *v <= 2.0).unwrap_or(0.0);
         let ink = parts.get(7).and_then(|v| parse_rgb(v));
-        let right = parts.get(8).is_some_and(|v| v.eq_ignore_ascii_case("right"));
-        out.push((key.trim().to_string(), Slot { x, y, h, w, style, squeeze, spacing, ink, right }));
+        let align = parts.get(8).map(|v| v.to_ascii_lowercase()).unwrap_or_default();
+        let (right, center, mono) = (align == "right", align == "center", align == "mono");
+        out.push((key.trim().to_string(), Slot { x, y, h, w, style, squeeze, spacing, ink, right, center, mono }));
     }
     out
 }
@@ -140,7 +146,17 @@ pub fn measure(s: &Slot, text: &str) -> f32 {
     let font = face(s.style);
     let scale = s.h / font.cap_height as f32;
     let n = text.chars().count() as f32;
-    text.chars().map(|c| advance(font, c) as f32 * scale * s.squeeze).sum::<f32>() + s.spacing * s.h * (n - 1.0).max(0.0)
+    let letters: f32 = if s.mono {
+        n * cell(font) as f32
+    } else {
+        text.chars().map(|c| advance(font, c) as f32).sum()
+    };
+    letters * scale * s.squeeze + s.spacing * s.h * (n - 1.0).max(0.0)
+}
+
+/// The room every letter takes in a mono slot: the widest capital's.
+fn cell(font: &Font) -> u32 {
+    advance(font, 'M').max(advance(font, 'W'))
 }
 
 fn face(style: Style) -> &'static Font {
@@ -166,12 +182,20 @@ pub fn print(img: &mut Image, s: &Slot, text: &str, rgb: [u8; 3]) {
     // Semibold: each glyph also covers itself shifted this far right (glyph pixels).
     let bolden = if s.style == Style::Semibold { 0.09 * font.cap_height as f32 } else { 0.0 };
     let baseline = s.y + s.h;
-    let mut pen = if s.right { s.x - natural * fit } else { s.x };
+    let mut pen = if s.right {
+        s.x - natural * fit
+    } else if s.center {
+        s.x - natural * fit * 0.5
+    } else {
+        s.x
+    };
     for c in text.chars() {
-        let adv = advance(font, c);
+        let adv = if s.mono { cell(font) } else { advance(font, c) };
         if let Some((gw, data)) = glyph(font, c) {
+            // In a mono slot each letter sits in the middle of its room.
+            let inset = if s.mono { (adv as f32 - advance(font, c) as f32) * 0.5 * scale * squeeze } else { 0.0 };
             let g = Glyph { cell_h: font.height, cell_w: gw, data };
-            draw_glyph(img, &g, pen, top, scale * squeeze, scale, slant, bolden, baseline, ink);
+            draw_glyph(img, &g, pen + inset, top, scale * squeeze, scale, slant, bolden, baseline, ink);
         }
         pen += adv as f32 * scale * squeeze + gap;
     }

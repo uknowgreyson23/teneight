@@ -1,10 +1,10 @@
-# TenEight stop and detain.
+# TenEight stop, arrest and detain.
 
 [keys]
-# Next to someone: stop them. Again: detain (they walk behind you). Again next to a car: into the
-# back seat.
+# Next to someone: stop them. Again: arrest them (cuffs on; they walk behind you). Next to
+# someone running: tackle them. Again next to a car: into the back seat.
 stop_or_detain = "U"
-# Let them go.
+# Let them go (cuffs off).
 let_go = "L"
 
 [mod]
@@ -16,3 +16,7 @@ car_reach_m = 10
 run_percent = 8
 # Only while on duty (TenEight.Duty).
 only_on_duty = true
+# Use the game's own arrest, handcuffs and hands up. They come from the GTA VI NativeDB and
+# aren't checked by Z-ROX yet: if arrests go wrong, set this to false (plain stops, a shove for
+# a tackle, no cuffs).
+game_commands = true

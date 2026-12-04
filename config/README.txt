@@ -1,4 +1,4 @@
-TenEight v0.1.1
+TenEight v0.2.0
 ===============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
@@ -10,7 +10,7 @@ delete it yourself.
 
 Install
 -------
-The easy way: run TenEight-Setup-v0.1.1.exe (from the same releases page). It finds the game,
+The easy way: run TenEight-Setup-v0.2.0.exe (from the same releases page). It finds the game,
 makes the mods folder if there isn't one, puts TenEight in <game folder>\mods\ten_eight\, and
 can make shortcuts and your ID cards. Remove it again from Settings > Apps > Installed apps.
 
@@ -37,11 +37,13 @@ Keys (change them in the .toml files, open them in Notepad):
     O        copy the uniform of the officer next to you, and change into it
     Ctrl+O   uniform on / off
     K        your patrol car
-    I        ask the person next to you for ID (I again puts the card away)
+    I        ask the person next to you for ID; hold I to turn the card over (a tap puts
+             it away)
     Shift+I  show your own VCPD ID card
-    U        stop the person next to you; U again: detain (they walk behind you);
+    U        stop the person next to you (hands up); U again: arrest them (cuffs on, they
+             walk behind you); next to someone running: tackle them;
              U next to a car: into the back seat
-    L        let them go
+    L        let them go (cuffs off)
     B        call backup (B again sends them back)
     T        in your car: pull over the car in front (see Traffic stops)
     Y        write a ticket at a traffic stop (Shift+Y: a warning)
@@ -98,7 +100,8 @@ belong to the game, so they aren't included: make them once from your own copy.
 
      powershell -ExecutionPolicy Bypass -File .\Make-IdCard.ps1
 
-   It writes leonida_license, liberty_license and vcpd_id (.bmp and .toml), and a _preview.png
+   It writes leonida_license, liberty_license and vcpd_id (.bmp and .toml), each with its back
+   (_back.bmp and .toml: what holding I turns the card over to), and a _preview.png
    of each to look at.
 
 Your own card: fill it in in TenEight.exe (name, rank, badge number, signature). Left empty,
@@ -143,6 +146,8 @@ zrox.log (and mods\*.log) next to the game say what each part did.
 - O copied the wrong person: press O again next to the right one. The saved uniform is in
   mods\teneight-uniform\store.txt; delete that file to start over.
 - "Get out of the car to change": changing into the uniform only works on foot.
+- Arrests go wrong (no cuffs, you get stuck in the arrest, odd moves): set game_commands = false
+  in TenEight.Detain.toml. Stops then work as before, with a shove for a tackle and no cuffs.
 - A pulled-over driver acts oddly (hands up wrong, or not at all): set game_commands = false in
   TenEight.Traffic.toml. That leaves out the two game commands Z-ROX hasn't checked yet.
 

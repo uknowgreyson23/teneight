@@ -2,15 +2,17 @@
 //!
 //! On duty, press I (rebind as `keys.ask_for_id`) next to someone: their driver license comes up
 //! on the right of the screen, held a little crooked the way people hand them over, with the
-//! record check from the car's computer under it. Press I again to put it away. Most people carry
-//! a Leonida license; now and then someone is visiting from Liberty State and has theirs instead.
+//! record check from the car's computer under it. Hold I and the card turns over to its back;
+//! let go and it turns back. Tap I to put it away. Most people carry a Leonida license; now and
+//! then someone is visiting from Liberty State and has theirs instead.
 //!
-//! Shift+I (`keys.show_badge`) shows your own VCPD ID card in the same spot.
+//! Shift+I (`keys.show_badge`) shows your own VCPD ID card in the same spot, and turns over the
+//! same way.
 //!
 //! The cards are pictures in the ten_eight folder (`ids\*.bmp`), each with a layout file next to it
-//! (`ids\*.toml`) that says where each value is printed. Make-IdCard.ps1 makes them from the
-//! game's own textures. Any 24/32-bit BMP works with a layout of your own; see `[mod]` in
-//! TenEight.IdCheck.toml.
+//! (`ids\*.toml`) that says where each value is printed, and a back (`*_back.bmp`, `.toml`).
+//! Make-IdCard.ps1 makes them from the game's own textures. Any 24/32-bit BMP works with a layout
+//! of your own; see `[mod]` in TenEight.IdCheck.toml.
 //!
 //! Who they are is made up from the person, so asking the same person twice gives the same card.
 //! Other mods hear `teneight.id_checked` (name, status, warrant) after each check.
@@ -34,7 +36,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use zrox::textures::{hash, ImageRect, RuntimeTexture};
-use zrox::{Args, Chord, Game, Key, Mod, Result, TaskId};
+use zrox::{Args, Chord, Flow, Game, Key, Mod, Result, TaskId};
 
 use card::{Image, Slot, Style};
 use person::Status;
@@ -48,6 +50,14 @@ const PANEL_ID: u32 = 0xB3_051E;
 /// Room between the card and the panel, and from the card to the right edge (screen units).
 const GAP: f32 = 24.0;
 const EDGE: f32 = 60.0;
+
+/// A press shorter than this puts the card away; holding longer turns it over (ms).
+const HOLD_MS: u64 = 280;
+/// Holding the key that brought the card up this long turns it over too (ms).
+const OPEN_HOLD_MS: u64 = 650;
+/// How long turning the card over takes (ms), and how often the card is looked after.
+const FLIP_MS: u64 = 300;
+const TICK_MS: u64 = 15;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -72,6 +82,8 @@ struct Config {
     officer_name: Option<String>,
     officer_rank: String,
     badge_number: Option<String>,
+    /// The key held to turn the card over (Windows key code).
+    flip_key: u8,
 }
 
 type Template = (Image, Vec<(String, Slot)>);
@@ -89,18 +101,41 @@ enum Showing {
     Badge,
 }
 
+/// One side of the card on screen: its texture and where it goes.
+#[derive(Clone, Copy)]
+struct Face {
+    tex: RuntimeTexture,
+    hash: u32,
+    at: ImageRect,
+}
+
 /// What's on screen, if anything.
 #[derive(Default)]
 struct Shown {
     what: Option<Showing>,
     textures: Vec<RuntimeTexture>,
-    hide_task: Option<TaskId>,
+    front: Option<Face>,
+    back: Option<Face>,
+    /// The pictures are ready and on screen.
+    up: bool,
+    on_back: bool,
+    /// Turning over: when it started and whether to the back.
+    flip: Option<(u64, bool)>,
+    /// The key went down again while the card was up: a tap puts it away, a hold turns it over.
+    tap_at: Option<u64>,
+    /// The key that brought the card up, still down since then.
+    held_since: Option<u64>,
+    /// Turned over and held there.
+    holding: bool,
+    hide_at: u64,
+    watch: Option<TaskId>,
     /// Goes up every time something is shown or put away, so late callbacks know they're stale.
     serial: u32,
 }
 
 struct State {
     templates: [Loaded; 3],
+    backs: [Loaded; 3],
     shown: Shown,
 }
 
@@ -109,6 +144,7 @@ fn register(m: &mut Mod) {
 
     let text = |m: &Mod, key: &str| m.setting(key).map(str::trim).filter(|v| !v.is_empty()).map(String::from);
     let file = |m: &Mod, key: &str, default: &str| text(m, key).unwrap_or_else(|| default.to_string());
+    let flip_key = m.setting("flip_key").and_then(|k| k.trim().parse::<Chord>().ok()).map_or(Key::I, |c| c.key);
     let cfg = Rc::new(Config {
         files: [
             (file(m, "card", "ids/leonida_license.bmp"), file(m, "layout", "ids/leonida_license.toml")),
@@ -136,9 +172,11 @@ fn register(m: &mut Mod) {
         officer_name: text(m, "officer_name"),
         officer_rank: text(m, "officer_rank").unwrap_or_else(|| "Police Officer".to_string()),
         badge_number: text(m, "badge_number"),
+        flip_key: flip_key.vk(),
     });
     let state = Rc::new(RefCell::new(State {
         templates: [Loaded::NotYet, Loaded::NotYet, Loaded::NotYet],
+        backs: [Loaded::NotYet, Loaded::NotYet, Loaded::NotYet],
         shown: Shown::default(),
     }));
 
@@ -154,19 +192,32 @@ fn register(m: &mut Mod) {
     });
 }
 
-/// Puts away whatever is up. True when that was `what`, so the key press is done.
-fn put_away(g: &Game<'_>, state: &Rc<RefCell<State>>, what: Showing) -> bool {
-    let was = state.borrow().shown.what;
-    if was.is_some() {
-        hide(g, &mut state.borrow_mut().shown);
+/// The key pressed again while a card is up. True when it was `what`: the press is dealt with
+/// (a tap puts it away, a hold turns it over; see `tick`). Anything else on screen goes.
+fn pressed_again(g: &Game<'_>, state: &Rc<RefCell<State>>, what: Showing) -> bool {
+    let mut st = state.borrow_mut();
+    match st.shown.what {
+        Some(w) if w == what => {
+            if st.shown.up {
+                st.shown.tap_at = Some(g.now_ms());
+            } else {
+                hide(g, &mut st.shown);
+            }
+            true
+        }
+        Some(_) => {
+            hide(g, &mut st.shown);
+            false
+        }
+        None => false,
     }
-    was == Some(what)
 }
 
 fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()> {
-    if put_away(g, state, Showing::Id) {
+    if pressed_again(g, state, Showing::Id) {
         return Ok(());
     }
+    let pressed = g.now_ms();
     if cfg.need_duty && !on_duty(g) {
         return g.notify("Go on duty first (TenEight.exe).");
     }
@@ -185,20 +236,23 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
     let today = g.date();
     let mut who = person::make(seed, today, &cfg.rates);
 
-    let card = {
+    let (card, back) = {
         let mut st = state.borrow_mut();
         // Without the Liberty State card they're a local after all.
-        if who.out_of_state && template(g, cfg, &mut st, Kind::Liberty).is_none() {
+        if who.out_of_state && template(g, cfg, &mut st, Kind::Liberty, false).is_none() {
             who.out_of_state = false;
         }
         let kind = if who.out_of_state { Kind::Liberty } else { Kind::Leonida };
-        match template(g, cfg, &mut st, kind) {
+        let card = match template(g, cfg, &mut st, kind, false) {
             Some(t) => fill(t, cfg, |key| person::field(&who, key)),
             None => return g.notify("No ID card picture: see README.txt in mods\\ten_eight (ids folder)."),
-        }
+        };
+        let back = template(g, cfg, &mut st, kind, true).map(|t| fill(t, cfg, |key| person::field(&who, key)));
+        (card, back)
     };
     let record = cfg.record_check.then(|| panel::record(&who, today, g.clock()));
-    show(g, cfg, state, Showing::Id, &card, record)?;
+    let turns = back.is_some();
+    show(g, cfg, state, Showing::Id, &card, back.as_ref(), record, pressed)?;
 
     let status = match who.status {
         Status::Valid => "valid",
@@ -211,6 +265,9 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
     if let Some((what, _)) = who.warrant {
         help.push_str(&format!(" Active warrant: {}.", what.to_ascii_lowercase()));
     }
+    if turns {
+        help.push_str(" Hold I to turn it over.");
+    }
     g.help_text(&help, (cfg.seconds * 1000) as u32)?;
     let warrant = who.warrant.map_or("", |w| w.0);
     zrox::log!("ID: {full}, born {}, DLN {}, {status} {warrant}", person::date(&who.born), who.dln);
@@ -220,25 +277,27 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
 
 /// Your own VCPD ID card.
 fn badge(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()> {
-    if put_away(g, state, Showing::Badge) {
+    if pressed_again(g, state, Showing::Badge) {
         return Ok(());
     }
+    let pressed = g.now_ms();
     let (name, badge) = officer(g, cfg);
     // The signature drawn in TenEight.exe, if there is one; else it's written from the name.
     let drawn = g.read_mod_text("signature.txt").map(|t| sign::parse(&t)).unwrap_or_default();
-    let card = {
+    let value = |key: &str| {
+        Some(match key {
+            "badge" => badge.clone(),
+            "sign" if !drawn.is_empty() => return None,
+            "name" | "sign" | "sign_name" | "back_name" => name.clone(),
+            "rank" => cfg.officer_rank.clone(),
+            _ => return None,
+        })
+    };
+    let (card, back) = {
         let mut st = state.borrow_mut();
-        match template(g, cfg, &mut st, Kind::Officer) {
+        let card = match template(g, cfg, &mut st, Kind::Officer, false) {
             Some(t) => {
-                let mut img = fill(t, cfg, |key| {
-                    Some(match key {
-                        "badge" => badge.clone(),
-                        "sign" if !drawn.is_empty() => return None,
-                        "name" | "sign" | "sign_name" => name.clone(),
-                        "rank" => cfg.officer_rank.clone(),
-                        _ => return None,
-                    })
-                });
+                let mut img = fill(t, cfg, value);
                 if !drawn.is_empty() {
                     for (_, slot) in t.1.iter().filter(|(k, _)| k == "sign") {
                         sign::drawn(&mut img, slot, &drawn, cfg.pen);
@@ -247,9 +306,11 @@ fn badge(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
                 img
             }
             None => return g.notify("No VCPD ID picture: see README.txt in mods\\ten_eight (ids folder)."),
-        }
+        };
+        let back = template(g, cfg, &mut st, Kind::Officer, true).map(|t| fill(t, cfg, value));
+        (card, back)
     };
-    show(g, cfg, state, Showing::Badge, &card, None)
+    show(g, cfg, state, Showing::Badge, &card, back.as_ref(), None, pressed)
 }
 
 /// Your name and badge number: the settings if given, else made up once and kept in the store.
@@ -299,11 +360,22 @@ fn on_duty(g: &Game<'_>) -> bool {
     }
 }
 
-/// The card of `kind`, read from the ten_eight folder the first time it's wanted.
-fn template<'s>(g: &Game<'_>, cfg: &Config, st: &'s mut State, kind: Kind) -> Option<&'s Template> {
+/// `ids/vcpd_id.bmp` -> `ids/vcpd_id_back.bmp`.
+fn back_of(path: &str) -> String {
+    match path.rsplit_once('.') {
+        Some((stem, ext)) => format!("{stem}_back.{ext}"),
+        None => format!("{path}_back"),
+    }
+}
+
+/// The card of `kind` (or its back), read from the ten_eight folder the first time it's wanted.
+fn template<'s>(g: &Game<'_>, cfg: &Config, st: &'s mut State, kind: Kind, back: bool) -> Option<&'s Template> {
     let i = kind as usize;
-    if let Loaded::NotYet = st.templates[i] {
-        st.templates[i] = match load_template(g, &cfg.files[i]) {
+    let slot = if back { &mut st.backs[i] } else { &mut st.templates[i] };
+    if let Loaded::NotYet = slot {
+        let (card, layout) = &cfg.files[i];
+        let files = if back { (back_of(card), back_of(layout)) } else { (card.clone(), layout.clone()) };
+        *slot = match load_template(g, &files, back) {
             Ok(t) => Loaded::Ready(t),
             Err(why) => {
                 zrox::log!("card: {why}");
@@ -311,18 +383,22 @@ fn template<'s>(g: &Game<'_>, cfg: &Config, st: &'s mut State, kind: Kind) -> Op
             }
         };
     }
-    match &st.templates[i] {
+    match slot {
         Loaded::Ready(t) => Some(t),
         _ => None,
     }
 }
 
-fn load_template(g: &Game<'_>, (card, layout): &(String, String)) -> core::result::Result<Template, String> {
+/// A card picture and its layout. A back may have nothing printed on it.
+fn load_template(g: &Game<'_>, (card, layout): &(String, String), back: bool) -> core::result::Result<Template, String> {
     let bytes = g.read_mod_file(card).map_err(|_| format!("{card} not found in mods\\ten_eight"))?;
     let img = card::read_bmp(&bytes).ok_or_else(|| format!("{card} is not a 24- or 32-bit uncompressed BMP"))?;
-    let text = g.read_mod_text(layout).map_err(|_| format!("{layout} not found in mods\\ten_eight"))?;
-    let slots = card::read_layout(&text);
-    if slots.is_empty() {
+    let slots = match g.read_mod_text(layout) {
+        Ok(text) => card::read_layout(&text),
+        Err(_) if back => Vec::new(),
+        Err(_) => return Err(format!("{layout} not found in mods\\ten_eight")),
+    };
+    if slots.is_empty() && !back {
         return Err(format!("{layout} has no fields"));
     }
     zrox::log!("card: {card} ({} x {}), {} fields", img.width, img.height, slots.len());
@@ -342,9 +418,22 @@ fn fill(t: &Template, cfg: &Config, value: impl Fn(&str) -> Option<String>) -> I
     img
 }
 
-/// Puts `card` (and the record panel under it) up on the right of the screen.
-fn show(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, what: Showing, card: &Image, panel: Option<Image>) -> Result<()> {
+/// Puts `card` (and the record panel under it) up on the right of the screen, with its back
+/// ready to turn to. `pressed` is when the key went down.
+#[allow(clippy::too_many_arguments)]
+fn show(
+    g: &Game<'_>,
+    cfg: &Rc<Config>,
+    state: &Rc<RefCell<State>>,
+    what: Showing,
+    card: &Image,
+    back: Option<&Image>,
+    panel: Option<Image>,
+    pressed: u64,
+) -> Result<()> {
     let held = present::hold(card, cfg.tilt, cfg.shadow);
+    // Turned over, it leans the other way.
+    let held_back = back.map(|b| present::hold(b, -cfg.tilt, cfg.shadow));
 
     // Sizes on screen. The card itself (not the shadow around it) is card_width wide, the panel
     // just as wide under it; if the two don't fit the screen's height, both get smaller.
@@ -356,8 +445,10 @@ fn show(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, what: Showing, c
     let total = card_h(width) + panel_h(width);
     let (left, top) = (1920.0 - EDGE - width, 540.0 - total * 0.5);
     let (cx, cy) = (left + width * 0.5, top + card_h(width) * 0.5);
-    let (hw, hh) = (held.width as f32 * k, held.height as f32 * k);
-    let card_at = ImageRect { x: cx - hw * 0.5, y: cy - hh * 0.5, width: hw, height: hh };
+    let rect = |img: &Image| {
+        let (w, h) = (img.width as f32 * k, img.height as f32 * k);
+        ImageRect { x: cx - w * 0.5, y: cy - h * 0.5, width: w, height: h }
+    };
 
     let serial = {
         let mut st = state.borrow_mut();
@@ -365,71 +456,174 @@ fn show(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, what: Showing, c
         st.shown.what = Some(what);
         st.shown.serial
     };
-    let name = format!("teneight_id_{serial}");
-    let card_tex = g.create_texture(&name, held.width, held.height, &held.rgba)?;
-    state.borrow_mut().shown.textures.push(card_tex);
-    let card_hash = hash(&name);
-
-    let mut panel_tex = None;
-    if let Some(p) = &panel {
-        let name = format!("teneight_rec_{serial}");
-        match g.create_texture(&name, p.width, p.height, &p.rgba) {
-            Ok(t) => {
-                state.borrow_mut().shown.textures.push(t);
-                let at = ImageRect { x: left, y: top + card_h(width) + GAP, width, height: panel_h(width) - GAP };
-                panel_tex = Some((t, hash(&name), at));
+    let make = |tag: &str, img: &Image| -> Result<(RuntimeTexture, u32)> {
+        let name = format!("teneight_{tag}_{serial}");
+        let t = g.create_texture(&name, img.width, img.height, &img.rgba)?;
+        state.borrow_mut().shown.textures.push(t);
+        Ok((t, hash(&name)))
+    };
+    let (tex, h) = make("id", &held)?;
+    let front = Face { tex, hash: h, at: rect(&held) };
+    let back_face = match &held_back {
+        Some(b) => match make("idb", b) {
+            Ok((tex, h)) => Some(Face { tex, hash: h, at: rect(b) }),
+            Err(e) => {
+                zrox::log!("card back: {e:?}");
+                None
             }
-            Err(e) => zrox::log!("record panel: {e:?}"),
-        }
-    }
+        },
+        None => None,
+    };
+    let panel_face = match &panel {
+        Some(p) => match make("rec", p) {
+            Ok((tex, h)) => {
+                let at = ImageRect { x: left, y: top + card_h(width) + GAP, width, height: panel_h(width) - GAP };
+                Some(Face { tex, hash: h, at })
+            }
+            Err(e) => {
+                zrox::log!("record panel: {e:?}");
+                None
+            }
+        },
+        None => None,
+    };
 
-    let (s, seconds) = (state.clone(), cfg.seconds);
-    let done = |g: &Game<'_>, t: RuntimeTexture| t.is_ready(g) || t.failed(g);
+    let (s, c) = (state.clone(), cfg.clone());
+    let done = |g: &Game<'_>, f: &Option<Face>| f.as_ref().map_or(true, |f| f.tex.is_ready(g) || f.tex.failed(g));
     g.when(
         3000,
-        move |g| done(g, card_tex) && panel_tex.map_or(true, |(t, _, _)| done(g, t)),
+        move |g| done(g, &Some(front)) && done(g, &back_face) && done(g, &panel_face),
         move |g, _| {
             // Put away (or something else shown) while the game was making the pictures.
             if s.borrow().shown.serial != serial {
                 return Ok(());
             }
-            let Some(dict) = card_tex.dict(g) else {
+            let Some(dict) = front.tex.dict(g) else {
                 zrox::log!("card: the game didn't take the picture");
                 hide(g, &mut s.borrow_mut().shown);
                 return Ok(());
             };
-            if let Some((t, h, at)) = panel_tex {
-                match t.dict(g) {
-                    Some(d) => g.show_image(PANEL_ID, d, h, at)?,
+            if let Some(p) = panel_face {
+                match p.tex.dict(g) {
+                    Some(d) => g.show_image(PANEL_ID, d, p.hash, p.at)?,
                     None => zrox::log!("record panel: the game didn't take the picture"),
                 }
             }
-            g.show_image(CARD_ID, dict, card_hash, card_at)?;
-            let s2 = s.clone();
-            let task = g.after(seconds * 1000, move |g| {
-                let mut st = s2.borrow_mut();
-                if st.shown.serial == serial {
-                    st.shown.hide_task = None;
-                    hide(g, &mut st.shown);
-                }
-                Ok(())
-            });
-            s.borrow_mut().shown.hide_task = Some(task);
+            g.show_image(CARD_ID, dict, front.hash, front.at)?;
+            let (s2, show_ms) = (s.clone(), c.seconds * 1000);
+            let task = g.every(TICK_MS, move |g| tick(g, &c, &s2, serial));
+            let mut st = s.borrow_mut();
+            let sh = &mut st.shown;
+            sh.front = Some(front);
+            sh.back = back_face.filter(|b| b.tex.dict(g).is_some());
+            sh.up = true;
+            sh.held_since = Some(pressed);
+            sh.hide_at = g.now_ms() + show_ms;
+            sh.watch = Some(task);
             Ok(())
         },
     );
     Ok(())
 }
 
+/// Looks after the card while it's up: taps and holds of the key, turning over, and putting it
+/// away when its time is up.
+fn tick(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, serial: u32) -> Result<Flow> {
+    let mut st = state.borrow_mut();
+    let sh = &mut st.shown;
+    if sh.serial != serial || !sh.up {
+        return Ok(Flow::Stop);
+    }
+    let now = g.now_ms();
+    let down = zrox::host::async_key_down(i32::from(cfg.flip_key));
+
+    if let Some(t) = sh.tap_at {
+        let long = now.saturating_sub(t) >= HOLD_MS;
+        if !down && !long {
+            // A tap: put it away.
+            sh.watch = None;
+            hide(g, sh);
+            return Ok(Flow::Stop);
+        }
+        if long {
+            sh.tap_at = None;
+            if down {
+                sh.holding = true;
+                turn(sh, true, now);
+            }
+        }
+    }
+    if let Some(t) = sh.held_since {
+        if !down {
+            sh.held_since = None;
+        } else if now.saturating_sub(t) >= OPEN_HOLD_MS {
+            sh.held_since = None;
+            sh.holding = true;
+            turn(sh, true, now);
+        }
+    }
+    if sh.holding && !down {
+        sh.holding = false;
+        turn(sh, false, now);
+    }
+    if sh.holding {
+        sh.hide_at = sh.hide_at.max(now + 2000);
+    }
+    animate(g, sh, now)?;
+    if now >= sh.hide_at && !sh.holding && sh.flip.is_none() && sh.tap_at.is_none() {
+        sh.watch = None;
+        hide(g, sh);
+        return Ok(Flow::Stop);
+    }
+    Ok(Flow::Continue)
+}
+
+/// Starts turning the card to its back (or front). Halfway through the other way, it turns back
+/// from where it is.
+fn turn(sh: &mut Shown, to_back: bool, now: u64) {
+    if sh.back.is_none() {
+        return;
+    }
+    match sh.flip {
+        Some((_, to)) if to == to_back => {}
+        Some((start, _)) => {
+            let done = now.saturating_sub(start).min(FLIP_MS);
+            sh.flip = Some((now - (FLIP_MS - done), to_back));
+        }
+        None if sh.on_back != to_back => sh.flip = Some((now, to_back)),
+        None => {}
+    }
+}
+
+/// Draws the card part way through turning over: squeezed sideways, the front until halfway and
+/// the back after (or the other way round).
+fn animate(g: &Game<'_>, sh: &mut Shown, now: u64) -> Result<()> {
+    let Some((start, to_back)) = sh.flip else { return Ok(()) };
+    let t = now.saturating_sub(start) as f32 / FLIP_MS as f32;
+    let (face, squeeze) = if t >= 1.0 {
+        sh.flip = None;
+        sh.on_back = to_back;
+        (if to_back { sh.back } else { sh.front }, 1.0)
+    } else {
+        let side = if t < 0.5 { !to_back } else { to_back };
+        (if side { sh.back } else { sh.front }, math::cos(math::PI * t).abs().max(0.02))
+    };
+    let Some(f) = face else { return Ok(()) };
+    let Some(dict) = f.tex.dict(g) else { return Ok(()) };
+    let w = f.at.width * squeeze;
+    let at = ImageRect { x: f.at.x + (f.at.width - w) * 0.5, width: w, ..f.at };
+    g.show_image(CARD_ID, dict, f.hash, at)
+}
+
 fn hide(g: &Game<'_>, shown: &mut Shown) {
     g.hide_image(CARD_ID);
     g.hide_image(PANEL_ID);
-    if let Some(t) = shown.hide_task.take() {
+    if let Some(t) = shown.watch.take() {
         g.cancel(t);
     }
     for tex in shown.textures.drain(..) {
         tex.release(g);
     }
-    shown.what = None;
-    shown.serial = shown.serial.wrapping_add(1);
+    let serial = shown.serial.wrapping_add(1);
+    *shown = Shown { serial, ..Shown::default() };
 }

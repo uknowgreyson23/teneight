@@ -7,9 +7,10 @@
 #   liberty_state_drivers_license_lucia.png -> liberty_license.bmp / .toml (out-of-state visitors)
 #   vice_city_police_id.png                 -> vcpd_id.bmp / .toml         (your own officer ID)
 #
-# Each also gets a _preview.png to look at. The textures are the game's, so they are not part of
-# TenEight: export them from your own copy (README.txt says where they are), put the PNGs in the
-# ids folder and run this there:
+# Each comes with its back (_back.bmp / .toml: the back of the card, turned the right way up, with
+# anything personal taken off) and a _preview.png to look at. The textures are the game's, so
+# they are not part of TenEight: export them from your own copy (README.txt says where they are),
+# put the PNGs in the ids folder and run this there:
 #
 #   powershell -ExecutionPolicy Bypass -File .\Make-IdCard.ps1
 #
@@ -406,7 +407,7 @@ public static class IdCard
         MarkInk(px, mask, 500, 358, 852, 394, true, 25, true);
         mask = Grow(mask, 1);
         FillRows(px, mask);
-        const int CX = 13, CY = 11, CW = 859, CH = 494;
+        const int CX = 13, CY = 11, CW = 870, CH = 495;
         var toml = new StringBuilder("# Where TenEight.IdCheck prints your details on vcpd_id.bmp (made by Make-IdCard.ps1).\n");
         toml.Append(Header);
         foreach (var s in VcpdSlots) toml.Append(Line(s, CX, CY, 1));
@@ -414,6 +415,97 @@ public static class IdCard
         using (var big = Front(tex, CX, CY, CW, CH, 1, 20))
         {
             Write(big, outDir, "vcpd_id", toml.ToString());
+            return big.Width + " x " + big.Height;
+        }
+    }
+
+    // --- Card backs ----------------------------------------------------------------------------
+    // Each card's back is under its front on the texture, upside down. It's cut out (bx, by, bw,
+    // bh on the texture), turned the right way up, and anything personal on it is taken off: the
+    // mod prints the person's own. The back slots are in the upright card's pixels at scale 1.
+
+    static Bitmap Back(Bitmap tex, int bx, int by, int bw, int bh, int scale, int radius)
+    {
+        var big = Front(tex, bx, by, bw, bh, scale, radius);
+        big.RotateFlip(RotateFlipType.Rotate180FlipNone);
+        return big;
+    }
+
+    public static string LeonidaBack(string from, string outDir, int scale)
+    {
+        // Nothing personal on this one: the barcode, the seal and the small print are the same on
+        // everyone's.
+        using (var tex = ToBitmap(Load(from, 512)))
+        using (var big = Back(tex, 5, 258, 436, 250, scale, 14))
+        {
+            Write(big, outDir, "leonida_license_back", "# The back of leonida_license.bmp (made by Make-IdCard.ps1). Nothing is printed on it.\n");
+            return big.Width + " x " + big.Height;
+        }
+    }
+
+    static readonly object[][] LibertyBackSlots = {
+        new object[] { "back_mrz1",  16, 204, 12, 408, "regular", 1.0, 0.0, "#2f3330", "mono" },
+        new object[] { "back_mrz2",  16, 223, 12, 408, "regular", 1.0, 0.0, "#2f3330", "mono" },
+        new object[] { "back_no1",  414,  99,  6,  96, "regular", 1.0, 0.06, "#3a3d38", "right" },
+        new object[] { "back_no2",  414, 110,  6,  96, "regular", 1.0, 0.06, "#3a3d38", "right" },
+    };
+
+    public static string LibertyBack(string from, string outDir, int scale)
+    {
+        var px = Load(from, 512);
+        var mask = new bool[512, 512];
+        // The two machine-readable lines (Lucia's name and number), and the numbers under the
+        // small photo.
+        MarkInk(px, mask, 16, 264, 432, 308, true, 22, false);
+        MarkInk(px, mask, 20, 384, 114, 416, true, 22, false);
+        mask = Grow(mask, 1);
+        FillRows(px, mask);
+        using (var tex = ToBitmap(px))
+        using (var big = Back(tex, 6, 258, 435, 249, scale, 11))
+        {
+            // The small ghost photo: no stranger's face, the same grey placeholder as the front.
+            using (var g = Graphics.FromImage(big)) RoundPlaceholder(g, 368 * scale, 161 * scale, 37 * scale);
+            var toml = new StringBuilder("# Where TenEight.IdCheck prints on liberty_license_back.bmp (made by Make-IdCard.ps1).\n");
+            toml.Append(Header);
+            foreach (var s in LibertyBackSlots) toml.Append(Line(s, 0, 0, scale));
+            Write(big, outDir, "liberty_license_back", toml.ToString());
+            return big.Width + " x " + big.Height;
+        }
+    }
+
+    // A round photo with a white rim, the placeholder inside, centred on (cx, cy).
+    static void RoundPlaceholder(Graphics g, int cx, int cy, int r)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        int inner = r * 90 / 100;
+        using (var rim = new SolidBrush(Color.FromArgb(250, 250, 248))) g.FillEllipse(rim, cx - r, cy - r, r * 2, r * 2);
+        var clip = new GraphicsPath();
+        clip.AddEllipse(cx - inner, cy - inner, inner * 2, inner * 2);
+        var old = g.Clip;
+        g.SetClip(clip);
+        Placeholder(g, new Rectangle(cx - inner, cy - inner, inner * 2, inner * 2));
+        g.Clip = old;
+    }
+
+    static readonly object[][] VcpdBackSlots = {
+        new object[] { "back_name", 435, 226, 21, 560, "bold", 1.0, 0.0, "#3c3c3e", "center" },
+    };
+
+    public static string VcpdBack(string from, string outDir)
+    {
+        var px = Load(from, 1024);
+        var mask = new bool[1024, 1024];
+        // The officer's name in the middle of the back.
+        MarkInk(px, mask, 320, 752, 576, 800, true, 25, true);
+        mask = Grow(mask, 1);
+        FillRows(px, mask);
+        using (var tex = ToBitmap(px))
+        using (var big = Back(tex, 12, 516, 871, 498, 1, 20))
+        {
+            var toml = new StringBuilder("# Where TenEight.IdCheck prints your name on vcpd_id_back.bmp (made by Make-IdCard.ps1).\n");
+            toml.Append(Header);
+            foreach (var s in VcpdBackSlots) toml.Append(Line(s, 0, 0, 1));
+            Write(big, outDir, "vcpd_id_back", toml.ToString());
             return big.Width + " x " + big.Height;
         }
     }
@@ -439,19 +531,25 @@ if (Test-Path $From -PathType Container) {
 if (Test-Path $generic) {
     $size = [IdCard]::Leonida($generic, [string[]]@($Others | ForEach-Object { (Resolve-Path $_).Path }), $Out, $Scale)
     Write-Host "leonida_license.bmp ($size), cleaned with $($Others.Count) other card(s)"
+    $size = [IdCard]::LeonidaBack($generic, $Out, $Scale)
+    Write-Host "leonida_license_back.bmp ($size)"
     $made++
 }
 $liberty = Join-Path $dir 'liberty_state_drivers_license_lucia.png'
 if (Test-Path $liberty) {
     $size = [IdCard]::Liberty($liberty, $Out, $Scale)
     Write-Host "liberty_license.bmp ($size)"
+    $size = [IdCard]::LibertyBack($liberty, $Out, $Scale)
+    Write-Host "liberty_license_back.bmp ($size)"
     $made++
 }
 $vcpd = Join-Path $dir 'vice_city_police_id.png'
 if (Test-Path $vcpd) {
     $size = [IdCard]::Vcpd($vcpd, $Out)
     Write-Host "vcpd_id.bmp ($size)"
+    $size = [IdCard]::VcpdBack($vcpd, $Out)
+    Write-Host "vcpd_id_back.bmp ($size)"
     $made++
 }
 if (-not $made) { throw "No card textures in $dir (see README.txt, The ID card pictures)" }
-Write-Host "Wrote $made card(s), with their .toml layouts and _preview.png pictures, to $Out"
+Write-Host "Wrote $made card(s), front and back, with their .toml layouts and _preview.png pictures, to $Out"

@@ -7,8 +7,9 @@ ask_for_id = "I"
 show_badge = "Shift+I"
 
 [mod]
-# The card pictures and the files that say where each value is printed, in the TenEight folder.
-# Make-IdCard.ps1 makes all three from the game's own textures (see README.txt).
+# The card pictures and the files that say where each value is printed, in the ten_eight folder.
+# Make-IdCard.ps1 makes all three from the game's own textures (see README.txt), each with its back
+# next to it (ids/..._back.bmp and .toml), which holding I turns the card over to.
 card = "ids/leonida_license.bmp"
 layout = "ids/leonida_license.toml"
 liberty_card = "ids/liberty_license.bmp"
@@ -18,6 +19,9 @@ officer_layout = "ids/vcpd_id.toml"
 # Colour of the printed values, and of the pen signatures are written in.
 ink = "#2a2a2e"
 pen = "#1f2538"
+# The key you hold to turn the card over and see its back (the same as ask_for_id unless you
+# changed that). A tap of it puts the card away.
+flip_key = "I"
 # How long the card stays up, in seconds.
 show_seconds = 10
 # How close someone has to be, in metres.

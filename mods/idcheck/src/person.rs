@@ -267,6 +267,27 @@ pub fn field(p: &Person, key: &str) -> Option<String> {
             liberty_date(&p.issued, true),
             liberty_date(&p.expires, true)
         ),
+        // The back of the Liberty State card: its two machine-readable lines and two numbers.
+        "back_mrz1" => mrz(&liberty_number(p)),
+        "back_mrz2" => mrz(&format!("DMV<<{}<<{}", p.first, p.last)),
+        "back_no1" => p.dd.chars().filter(char::is_ascii_digit).collect(),
+        "back_no2" => liberty_number(p),
         _ => return None,
     })
+}
+
+/// The Liberty State license number: "LS" and the letters and digits of their number.
+pub fn liberty_number(p: &Person) -> String {
+    let mut s = String::from("LS");
+    s.extend(p.dln.chars().filter(char::is_ascii_alphanumeric));
+    s
+}
+
+/// A machine-readable line: `s` (spaces as `<`) filled out with `<` to 37 characters.
+fn mrz(s: &str) -> String {
+    let mut line: String = s.chars().map(|c| if c == ' ' { '<' } else { c }).take(37).collect();
+    while line.len() < 37 {
+        line.push('<');
+    }
+    line
 }

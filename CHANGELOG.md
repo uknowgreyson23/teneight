@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.2.0
+
+- **Arrests**: U on someone you've stopped arrests them the way the game's own police do, and
+  they're in handcuffs from then on, walking behind you. L takes the cuffs off and lets them go.
+- **Tackles**: anyone who runs, from a stop or just legging it past you, gets tackled when you
+  catch up and press U, then cuffed on the ground.
+- **Hands up**: someone you stop puts their hands up and waits.
+- **The back of the card**: hold I and the ID card turns over to show its back; let go and it
+  turns back, and a tap puts it away. The backs are the game's own: the Leonida license, the
+  Liberty State license (with the person's machine-readable lines and number on it, and a
+  placeholder for the small photo) and your VCPD ID (with your name). Shift+I's card turns over
+  the same way. `flip_key` in `TenEight.IdCheck.toml` if you've moved I.
+- `Make-IdCard.ps1` makes the backs too (`*_back.bmp` and `.toml`): run it again in the `ids`
+  folder. The VCPD card's front no longer loses its right edge.
+- Cards can print text centred and in fixed-width letters (the layout's align field: `center`,
+  `mono`).
+- New event `teneight.tackled`. The arrest, the cuffs and the hands up use the game's own
+  commands from the GTA VI NativeDB; `game_commands = false` in `TenEight.Detain.toml` goes back
+  to plain stops.
+
 ## v0.1.1
 
 - **Traffic stops** (`TenEight.Traffic.asi`). In your car, T pulls over the car in front of you:

@@ -15,6 +15,7 @@ listen in or ask them things. Module names are the crate names below.
 | `teneight.id_checked` | ten_eight (ID check) | full name, `valid` / `EXPIRED` / `SUSPENDED`, what the warrant is for (empty if none) |
 | `teneight.stopped` | teneight-detain | (none) |
 | `teneight.ran` | teneight-detain | (none) |
+| `teneight.tackled` | teneight-detain | (none) |
 | `teneight.detained` | teneight-detain | (none) |
 | `teneight.in_car` | teneight-detain | (none) |
 | `teneight.released` | teneight-detain | (none) |
