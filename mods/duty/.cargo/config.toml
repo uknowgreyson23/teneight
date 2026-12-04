@@ -1,0 +1,12 @@
+﻿# Badge305 game mods are freestanding Windows DLLs, built like every Z-ROX mod: no entry point and
+# no default libraries (the runtime reaches the OS through the game's own imports).
+[build]
+target = "x86_64-pc-windows-msvc"
+
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"
+rustflags = [
+  "-C", "link-arg=/NOENTRY",
+  "-C", "link-arg=/NODEFAULTLIB",
+  "-C", "link-arg=/DYNAMICBASE",
+]

@@ -1,0 +1,23 @@
+﻿[workspace]
+resolver = "2"
+members = [
+    "launcher",
+    "third_party/zrox/crates/zrox-layout",
+    "third_party/zrox/crates/zrox-rt",
+    "third_party/zrox/crates/zrox",
+    "third_party/zrox/crates/zrox-patch",
+]
+# The game mods are cross-built on their own (see build.ps1): each one is its own workspace.
+exclude = ["mods"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/uknowgreyson23/badge305"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

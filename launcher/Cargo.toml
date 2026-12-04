@@ -1,0 +1,31 @@
+[package]
+name = "badge305-launcher"
+description = "Badge305: puts you on duty in a running game."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "Badge305"
+path = "src/main.rs"
+
+[dependencies]
+zrox-patch = { path = "../third_party/zrox/crates/zrox-patch" }
+zrox-layout = { path = "../third_party/zrox/crates/zrox-layout" }
+zrox-rt = { path = "../third_party/zrox/crates/zrox-rt" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Threading",
+    "Win32_System_Memory",
+    "Win32_System_Kernel",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Controls",
+] }
+
+[build-dependencies]
