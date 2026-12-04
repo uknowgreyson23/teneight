@@ -3,6 +3,7 @@
 //!
 //!   card-preview <card.bmp> <layout.toml> <out.png>   one card, filled in with a sample person
 //!   card-preview --signs <out.png>                    a sheet of sample signatures
+//!   card-preview --signature <name> <out.txt>         a signature as TenEight.exe saves a drawn one
 //!   card-preview <ids folder> <out folder>            every card in the folder filled in, flat
 //!                                                     and as the game shows it (turned, with its
 //!                                                     shadow and the record check under it)
@@ -26,6 +27,7 @@ mod panel;
 mod person;
 #[path = "../../../mods/idcheck/src/present.rs"]
 mod present;
+#[allow(dead_code)]
 #[path = "../../../mods/idcheck/src/sign.rs"]
 mod sign;
 
@@ -66,11 +68,12 @@ type Layout = Vec<(String, Slot)>;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     match a.len() {
-        4 => one(&a[1], &a[2], &a[3]),
         3 if a[1] == "--signs" => signs(Path::new(&a[2])),
+        4 if a[1] == "--signature" => signature(&a[2], Path::new(&a[3])),
+        4 => one(&a[1], &a[2], &a[3]),
         3 => all(Path::new(&a[1]), Path::new(&a[2])),
         _ => {
-            eprintln!("card-preview <card.bmp> <layout.toml> <out.png>\ncard-preview <ids folder> <out folder>");
+            eprintln!("see the top of tools/card-preview/src/main.rs for how to run it");
             std::process::exit(2);
         }
     }
@@ -315,4 +318,25 @@ fn signs(out: &Path) {
 /// Between 26 and 50, so the sample cards look like most people's.
 fn grown(p: &Person) -> bool {
     (TODAY.year - 50..=TODAY.year - 26).contains(&p.born.year)
+}
+
+/// `name`'s written signature in the form of signature.txt, sized for the launcher's pad, as if
+/// it had been drawn there.
+fn signature(name: &str, out: &Path) {
+    let strokes = sign::written(name);
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for p in strokes.iter().flatten() {
+        x0 = x0.min(p.0);
+        x1 = x1.max(p.0);
+        y0 = y0.min(p.1);
+        y1 = y1.max(p.1);
+    }
+    let k = (300.0 / (x1 - x0)).min(78.0 / (y1 - y0));
+    let mut text = String::from("# Your signature, drawn in TenEight.exe.\r\n");
+    for st in &strokes {
+        let pts: Vec<String> = st.iter().map(|p| format!("{:.1},{:.1}", 40.0 + (p.0 - x0) * k, 16.0 + (y1 - p.1) * k)).collect();
+        text.push_str(&pts.join(" "));
+        text.push_str("\r\n");
+    }
+    std::fs::write(out, text).unwrap_or_else(|e| fail(&format!("{}: {e}", out.display())));
 }

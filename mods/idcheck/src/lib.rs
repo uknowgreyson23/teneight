@@ -224,17 +224,28 @@ fn badge(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
         return Ok(());
     }
     let (name, badge) = officer(g, cfg);
+    // The signature drawn in TenEight.exe, if there is one; else it's written from the name.
+    let drawn = g.read_mod_text("signature.txt").map(|t| sign::parse(&t)).unwrap_or_default();
     let card = {
         let mut st = state.borrow_mut();
         match template(g, cfg, &mut st, Kind::Officer) {
-            Some(t) => fill(t, cfg, |key| {
-                Some(match key {
-                    "badge" => badge.clone(),
-                    "name" | "sign" | "sign_name" => name.clone(),
-                    "rank" => cfg.officer_rank.clone(),
-                    _ => return None,
-                })
-            }),
+            Some(t) => {
+                let mut img = fill(t, cfg, |key| {
+                    Some(match key {
+                        "badge" => badge.clone(),
+                        "sign" if !drawn.is_empty() => return None,
+                        "name" | "sign" | "sign_name" => name.clone(),
+                        "rank" => cfg.officer_rank.clone(),
+                        _ => return None,
+                    })
+                });
+                if !drawn.is_empty() {
+                    for (_, slot) in t.1.iter().filter(|(k, _)| k == "sign") {
+                        sign::drawn(&mut img, slot, &drawn, cfg.pen);
+                    }
+                }
+                img
+            }
             None => return g.notify("No VCPD ID picture: see TenEight\\README.txt (ids folder)."),
         }
     };

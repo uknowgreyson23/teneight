@@ -1,18 +1,43 @@
 // TenEight launcher.
 //
-// A small window with one button. "Go On Duty" finds the running game, links the TenEight mods
-// (mods\TenEight\*.asi) plus any other mod DLLs in the game's mods folder into it, and hooks them
-// in. The mods take it from there: the officer loads, then you're on duty with your kit.
+// A patrol sign-in sheet. Fill in who you are (name, rank, badge number, and your signature,
+// drawn with the mouse: it all goes on your VCPD ID card), and "Go on duty" finds the running
+// game, links the TenEight mods (mods\TenEight\*.asi) plus any other mod DLLs in the game's mods
+// folder into it, and hooks them in. The mods take it from there: the officer loads, then you're
+// on duty with your kit.
 //
-// Nothing on disk is changed. The game has to be running already (any VIctory-based build).
+// Nothing of the game's is changed on disk. The game has to be running already (any
+// VIctory-based build).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
+
+extern crate alloc;
 
 #[cfg(windows)]
 mod gui;
 #[cfg(windows)]
 mod inject;
 mod kit;
+#[cfg(windows)]
+mod picture;
+mod profile;
+
+// TenEight.IdCheck's card drawing, so the card in the window is the card in the game.
+#[allow(dead_code)]
+#[path = "../../mods/idcheck/src/card.rs"]
+mod card;
+#[allow(dead_code)]
+#[path = "../../mods/idcheck/src/font.rs"]
+mod font;
+#[allow(dead_code)]
+#[path = "../../mods/idcheck/src/math.rs"]
+mod math;
+#[allow(dead_code)]
+#[path = "../../mods/idcheck/src/present.rs"]
+mod present;
+#[allow(dead_code)]
+#[path = "../../mods/idcheck/src/sign.rs"]
+mod sign;
 
 #[cfg(windows)]
 fn main() {

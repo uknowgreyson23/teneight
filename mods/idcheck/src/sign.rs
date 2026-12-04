@@ -117,6 +117,11 @@ impl Rng {
 
 /// Signs `name` in the box of slot `s` (x, y, w, h) in pen colour `rgb`.
 pub fn draw(img: &mut Image, s: &Slot, name: &str, rgb: [u8; 3]) {
+    render(img, s, &written(name), rgb);
+}
+
+/// The pen strokes `name` is signed with, in pen units (y up), before they're fitted to a box.
+pub fn written(name: &str) -> Vec<Vec<(f32, f32)>> {
     let mut seed = 0xCBF2_9CE4_8422_2325u64;
     for b in name.bytes() {
         seed = (seed ^ u64::from(b.to_ascii_lowercase())).wrapping_mul(0x0100_0000_01B3);
@@ -125,8 +130,7 @@ pub fn draw(img: &mut Image, s: &Slot, name: &str, rgb: [u8; 3]) {
     for _ in 0..3 {
         r.next();
     }
-    let strokes = write(name, &mut r);
-    render(img, s, &strokes, rgb);
+    write(name, &mut r)
 }
 
 /// The hand: how this person writes.
@@ -286,16 +290,35 @@ fn render(img: &mut Image, s: &Slot, strokes: &[Stroke], rgb: [u8; 3]) {
     let left = s.x + (s.w - (x1 - x0) * scale) * 0.08;
     let mid = s.y + s.h * 0.5;
     let cy = (y0 + y1) * 0.5;
-    let to_px = |p: &(f32, f32)| (left + (p.0 - x0) * scale, mid - (p.1 - cy) * scale);
-
+    let px: Vec<Stroke> =
+        strokes.iter().map(|st| st.iter().map(|p| (left + (p.0 - x0) * scale, mid - (p.1 - cy) * scale)).collect()).collect();
     // A fine pen: about a tenth of the x-height, never under a pixel and a half.
-    let pen = (scale * 0.11).clamp(1.4, 3.2);
-    // Coverage over the box (and a margin), kept at its highest so crossings don't get darker.
-    let (bx, by) = (floor(s.x) as i32 - 6, floor(s.y) as i32 - 6);
-    let (bw, bh) = (ceil(s.w) as i32 + 12, ceil(s.h) as i32 + 12);
+    pen_strokes(img, &px, (scale * 0.11).clamp(1.4, 3.2), rgb);
+}
+
+/// Inks strokes given in pixels with a pen `pen` pixels wide: heavier going down the page, light
+/// going up, thin where it lands and lifts.
+pub fn pen_strokes(img: &mut Image, strokes: &[Vec<(f32, f32)>], pen: f32, rgb: [u8; 3]) {
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for p in strokes.iter().flatten() {
+        x0 = x0.min(p.0);
+        x1 = x1.max(p.0);
+        y0 = y0.min(p.1);
+        y1 = y1.max(p.1);
+    }
+    if x1 < x0 {
+        return;
+    }
+    // Coverage over the strokes (and a margin), kept at its highest so crossings don't get darker.
+    let m = pen + 3.0;
+    let (bx, by) = ((floor(x0 - m) as i32).max(0), (floor(y0 - m) as i32).max(0));
+    let bw = (ceil(x1 + m) as i32).min(img.width as i32) - bx;
+    let bh = (ceil(y1 + m) as i32).min(img.height as i32) - by;
+    if bw <= 0 || bh <= 0 {
+        return;
+    }
     let mut cov = alloc::vec![0f32; (bw * bh) as usize];
-    for st in strokes {
-        let pts: Vec<(f32, f32)> = st.iter().map(to_px).collect();
+    for pts in strokes {
         let n = pts.len();
         for k in 1..n {
             let (a, b) = (pts[k - 1], pts[k]);
@@ -304,7 +327,6 @@ fn render(img: &mut Image, s: &Slot, strokes: &[Stroke], rgb: [u8; 3]) {
             if len < 0.01 && n > 2 {
                 continue;
             }
-            // Heavier going down the page, light going up; thin where the pen lands and lifts.
             let down = if len > 0.0 { clamp01(dy / len * 1.2 + 0.3) } else { 0.5 };
             let ends = clamp01((k.min(n - k) as f32) / 6.0);
             let rad = pen * 0.5 * (0.55 + 0.45 * down) * (0.5 + 0.5 * ends);
@@ -323,6 +345,54 @@ fn render(img: &mut Image, s: &Slot, strokes: &[Stroke], rgb: [u8; 3]) {
             }
         }
     }
+}
+
+/// A signature someone drew (strokes of points, y down the page, any size), smoothed and put in
+/// the box of slot `s` like a written one.
+pub fn drawn(img: &mut Image, s: &Slot, strokes: &[Vec<(f32, f32)>], rgb: [u8; 3]) {
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for p in strokes.iter().flatten() {
+        x0 = x0.min(p.0);
+        x1 = x1.max(p.0);
+        y0 = y0.min(p.1);
+        y1 = y1.max(p.1);
+    }
+    if x1 < x0 {
+        return;
+    }
+    // Into pen units about as tall as a written signature, the right way up.
+    let k = 3.4 / (y1 - y0).max((x1 - x0) * 0.15).max(0.001);
+    let st: Vec<Stroke> = strokes
+        .iter()
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            let pts: Vec<(f32, f32)> = s.iter().map(|&(x, y)| (x * k, -y * k)).collect();
+            if pts.len() == 1 {
+                alloc::vec![pts[0], (pts[0].0 + 0.06, pts[0].1 + 0.02)]
+            } else {
+                curve(&pts)
+            }
+        })
+        .collect();
+    render(img, s, &st, rgb);
+}
+
+/// A drawn signature as TenEight.exe saves it (signature.txt): a stroke per line, its points as
+/// `x,y` with spaces between.
+pub fn parse(text: &str) -> Vec<Vec<(f32, f32)>> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            l.split_whitespace()
+                .filter_map(|p| {
+                    let (x, y) = p.split_once(',')?;
+                    Some((x.parse().ok()?, y.parse().ok()?))
+                })
+                .collect::<Vec<(f32, f32)>>()
+        })
+        .filter(|s| !s.is_empty())
+        .collect()
 }
 
 #[allow(clippy::too_many_arguments)]
