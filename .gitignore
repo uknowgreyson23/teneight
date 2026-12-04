@@ -2,3 +2,6 @@ target/
 dist/
 mods/*/target/
 *.log
+local/
+_incoming/
+tools/card-preview/target/

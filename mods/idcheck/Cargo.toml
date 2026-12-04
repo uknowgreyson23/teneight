@@ -1,0 +1,29 @@
+﻿[package]
+# The package name is the mod's folder under <game>\mods (Z-ROX reads its files from there), so it
+# matches the Badge305 folder rather than the usual lower-case crate name.
+name = "Badge305"
+description = "Badge305: ask for ID (shows the person's driver license)."
+version = "0.0.2"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[lib]
+name = "badge305_idcheck"
+crate-type = ["cdylib"]
+
+[dependencies]
+zrox = { path = "../../third_party/zrox/crates/zrox" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+debug = false
+strip = true

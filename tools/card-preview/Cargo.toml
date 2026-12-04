@@ -1,0 +1,8 @@
+﻿[package]
+name = "card-preview"
+version = "0.0.2"
+edition = "2021"
+publish = false
+
+# Renders a sample card with the same code the mod uses, to check a template and its layout.
+[workspace]

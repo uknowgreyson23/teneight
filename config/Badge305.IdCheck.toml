@@ -1,0 +1,23 @@
+# Badge305 ID check.
+
+[keys]
+# Ask the nearest person for ID (press again to put the card away).
+ask_for_id = "I"
+
+[mod]
+# The card picture and the file that says where each value is printed, in the Badge305 folder.
+# Make-IdCard.ps1 makes both from the game's blank Leonida license (see README.txt).
+card = "ids/leonida_license.bmp"
+layout = "ids/leonida_license.toml"
+# Colour of the printed values.
+ink = "#3a3a3e"
+# How long the card stays up, in seconds.
+show_seconds = 8
+# How close someone has to be, in metres.
+reach_m = 4
+# Width of the card on screen (the screen counts as 1920 wide).
+card_width = 700
+# Chance a license comes back suspended, in percent.
+suspended_percent = 6
+# Only while on duty (Badge305.Duty).
+only_on_duty = true
