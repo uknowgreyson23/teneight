@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.6
+
+- **Messages no longer stay on screen.** On Darner the game never counted a hint's time down,
+  so "They're running! Catch them and press U to tackle." (and every other TenEight hint) stayed
+  up for good. Z-ROX now takes each hint down itself when its time is up, unless a newer one
+  replaced it.
+- **The arrest gets time to play.** The game's own arrest had 1.5 s to start, and giving up then
+  also cleared your tasks, cutting off an arrest that was only slow to begin (the officer walks
+  over first, and a tackled runner is still on the ground). It now has 6 s and your tasks are left
+  alone. The game's arrest still may not start with the player as the officer: the log
+  (`teneight-detain.log`) says which way it went. A full arrest animation of our own needs the
+  game's play-animation command, which isn't known for GTA VI yet (animation names are hashes
+  and the NativeDB has no TASK_PLAY_ANIM), so with no game arrest the cuffs go on by hand.
+
 ## v0.3.5
 
 The uniform no longer leaves you (or your own character) standing there bare.

@@ -16,6 +16,7 @@
 
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU32, Ordering};
 
 use zrox_rt::engine::gameui as ui;
 use zrox_rt::math::Vec3;
@@ -27,6 +28,9 @@ use crate::{Error, Game, Ped, Result, Vehicle};
 
 /// How long "until cleared" help text is asked to stay up: an hour.
 const HELP_FOREVER_MS: u32 = 3_600_000;
+
+/// How many hints this mod has shown: a timed hint is only taken down if it's still the last one.
+static HINT_SHOWN: AtomicU32 = AtomicU32::new(0);
 
 /// A blip type: what the game's map data defines a blip to look like (icon, colour, label). The
 /// game names them `BLIP_STYLE_...` and refers to them by the name's hash. The same entries serve
@@ -129,11 +133,21 @@ impl Game<'_> {
 
     /// Shows `text` in the game's hint box for `ms` milliseconds.
     pub fn help_text(&self, text: &str, ms: u32) -> Result<()> {
-        if ui::show_text_for(text, ms) {
-            Ok(())
-        } else {
-            Err(Error::NotInGame)
+        if !ui::show_text_for(text, ms) {
+            return Err(Error::NotInGame);
         }
+        // Some runtimes (Darner) never count the game's hint time down, so the hint stayed up for
+        // good. Take it down ourselves when its time is up, unless a later hint of ours replaced it.
+        let n = HINT_SHOWN.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
+        if ms < HELP_FOREVER_MS {
+            self.after(u64::from(ms), move |_| {
+                if HINT_SHOWN.load(Ordering::Relaxed) == n {
+                    ui::clear_text();
+                }
+                Ok(())
+            });
+        }
+        Ok(())
     }
 
     /// Shows `text` in the game's hint box until [`Game::clear_help_text`] (or another mod's or the

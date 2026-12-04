@@ -54,8 +54,10 @@ zrox::register!(register);
 const FOLLOW_AGAIN_MS: u64 = 40_000;
 /// How long a tackled runner is down before the cuffs go on.
 const TACKLE_DOWN_MS: u64 = 1600;
-/// How long the game's arrest has to start before the cuffs go on by hand.
-const ARREST_START_MS: u64 = 1500;
+/// How long the game's arrest has to start before the cuffs go on by hand. 1.5 s (v0.3.3) was
+/// too short: the officer walks over first, and giving up then cancelled your task, so an arrest
+/// that was only slow to begin never played.
+const ARREST_START_MS: u64 = 6000;
 /// How long the game's arrest may run before the cuffs go on anyway.
 const ARREST_MS: u64 = 15_000;
 /// Faster than this (m/s), someone is running.
@@ -335,9 +337,7 @@ fn arrest(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>, p: &Ped<'_
                 if seen { "ran" } else { "didn't start: cuffs on by hand" },
                 since
             );
-            if !(seen && cuffed) && !busy {
-                let _ = me.clear_tasks();
-            }
+            // Your tasks are left alone: clearing them cut off an arrest the game was about to play.
             police_off(g, &s);
         }
         if c.game_commands {
