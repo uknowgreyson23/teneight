@@ -2,7 +2,7 @@
 //! warrants and priors, on a mobile data terminal screen under the card.
 
 use alloc::format;
-use alloc::string::ToString;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use zrox::Date;

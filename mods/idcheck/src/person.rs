@@ -218,11 +218,18 @@ pub fn height(inches: u32) -> String {
     format!("{}'-{}\"", inches / 12, inches % 12)
 }
 
-/// How a person signs: "M Ramirez".
+/// "RAMIREZ" as "Ramirez".
+pub fn title_case(s: &str) -> String {
+    s.chars().enumerate().map(|(i, c)| if i == 0 { c } else { c.to_ascii_lowercase() }).collect()
+}
+
+/// How a person signs: some write the whole name ("Marcus Ramirez"), some only the initial and
+/// surname ("M Ramirez").
 pub fn signature(p: &Person) -> String {
-    let mut last = String::new();
-    for (i, c) in p.last.chars().enumerate() {
-        last.push(if i == 0 { c } else { c.to_ascii_lowercase() });
+    let last = title_case(p.last);
+    if p.dd.bytes().last().is_some_and(|b| b % 3 == 0) {
+        format!("{} {last}", title_case(p.first))
+    } else {
+        format!("{} {last}", p.first.chars().next().unwrap_or('X'))
     }
-    format!("{} {}", p.first.chars().next().unwrap_or('X'), last)
 }
