@@ -11,7 +11,7 @@ log_file = true
 # Which car: names to look for, | between them, the first one the game has wins. A model hash
 # (0x...) works too. The game has no one "police car", so if this picks something odd, look in
 # mods\teneight-patrol.log (or zrox.log) for "police-looking vehicles" and put one of those here.
-car = "Police Cruiser|Police Interceptor|Sheriff Cruiser|Police|Sheriff"
+car = "Vapid Stanier G2|Bravado '19 Buffalo|Declasse Granger 3600LX|Vapid '98 Stanier"
 # A blip on the map that follows the car.
 blip = true
 # Only while on duty (TenEight.Duty).
@@ -19,3 +19,8 @@ only_on_duty = true
 # Park the car on the nearest road, the way it runs (a game command from the GTA VI NativeDB,
 # see README). Set to false to have it six metres ahead of you instead.
 game_commands = true
+
+# Copy a real police car: when one of the game's police drives past (within 120 m) while you're
+# on duty, its model and paint are saved and K brings one like it from then on. The car list
+# above is only used until then. Delete the police_model line in mods\teneight-patrol\store.txt to forget it.
+learn_from_police = true

@@ -27,6 +27,11 @@ zrox::register!(register);
 
 /// Closer than this and K doesn't bring a new car.
 const NEAR_M: f32 = 45.0;
+/// How far to look for a real police car to copy.
+const LEARN_M: f32 = 120.0;
+/// The cars to use until a real police car has been seen. "Police" on its own picked the Brute
+/// Police Riot truck in v0.3.1. The Stanier G2 is a plain four-door, the closest to a cruiser.
+const DEFAULT_CARS: &str = "Vapid Stanier G2|Bravado '19 Buffalo|Declasse Granger 3600LX|Vapid '98 Stanier";
 
 struct Config {
     car: String,
@@ -34,6 +39,8 @@ struct Config {
     /// Park it on the nearest road (a NativeDB command; see shared/game_commands.rs).
     game_commands: bool,
     need_duty: bool,
+    /// Copy real police cars seen on the road.
+    learn: bool,
 }
 
 #[derive(Default)]
@@ -49,13 +56,27 @@ fn register(m: &mut Mod) {
     let cfg = Rc::new(Config {
         car: m
             .setting("car")
-            .unwrap_or("Police Cruiser|Police Interceptor|Sheriff Cruiser|Police|Sheriff")
+            .unwrap_or(DEFAULT_CARS)
             .to_string(),
         blip: m.setting_bool("blip").unwrap_or(true),
         game_commands: m.setting_bool("game_commands").unwrap_or(true),
         need_duty: m.setting_bool("only_on_duty").unwrap_or(true),
+        learn: m.setting_bool("learn_from_police").unwrap_or(true),
     });
     let state = Rc::new(RefCell::new(State::default()));
+
+    // On duty, every few seconds: is there a real police car about to copy?
+    let c = cfg.clone();
+    m.on_start(move |g| {
+        let c = c.clone();
+        g.every(4000, move |g| {
+            if c.learn && (!c.need_duty || on_duty(g)) {
+                learn(g, &c);
+            }
+            Ok(zrox::Flow::Continue)
+        });
+        Ok(())
+    });
 
     let (c, s) = (cfg.clone(), state.clone());
     m.action("patrol_car", Key::K, move |g| bring(g, &c, &s));
@@ -100,9 +121,25 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
         state.borrow_mut().listed = true;
         list_police_looking(g);
     }
-    let Some(pick) = pick_model(g, &cfg.car) else {
-        zrox::log!("patrol car: none of \"{}\" is a vehicle the game has", cfg.car);
-        return g.notify("No patrol car found: set car in TenEight.Patrol.toml (see the log).");
+    // A real police car seen on the road (model and paint), else the list in the settings.
+    learn(g, cfg);
+    let learned = if cfg.learn { learned(g) } else { None };
+    let (pick, paint) = match learned {
+        Some((model, items)) => {
+            let all = g.vehicle_models();
+            let v = all
+                .into_iter()
+                .find(|v| v.model == model)
+                .unwrap_or(VehicleModel { model, name: String::from("Police car"), make: String::new() });
+            (v, items)
+        }
+        None => match pick_model(g, &cfg.car) {
+            Some(v) => (v, Vec::new()),
+            None => {
+                zrox::log!("patrol car: none of \"{}\" is a vehicle the game has", cfg.car);
+                return g.notify("No patrol car found: set car in TenEight.Patrol.toml (see the log).");
+            }
+        },
     };
 
     // On the nearest road a little ahead, the way the road runs; with no road close by (or the
@@ -152,6 +189,20 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
         if let Some(v) = g.vehicle_from_handle(handle) {
             let _ = v.set_engine_on(true, true, false);
             let _ = v.set_dirt(0.0);
+            // The police paint and parts the real one had.
+            let mut put = 0;
+            for &h in &paint {
+                if v.add_custom_item(h).is_ok() {
+                    put += 1;
+                }
+            }
+            if !paint.is_empty() {
+                zrox::log!("patrol car: put {put} of {} police items on", paint.len());
+            }
+            if let Ok(items) = v.custom_items() {
+                let on: Vec<String> = items.iter().filter(|i| i.installed).map(|i| format!("{:08x}/{}", i.hash, i.slot)).collect();
+                zrox::log!("patrol car: {} items allowed, installed: {}", items.len(), on.join(" "));
+            }
         }
         Ok(())
     });
@@ -160,6 +211,49 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
     g.notify(&format!("Patrol car: {}.", pick.label()))?;
     g.emit("teneight.patrol_car", Args::new().with(pick.label().as_str()))?;
     Ok(())
+}
+
+/// Looks for a police car near you: a car with one of the game's police (relationship group COP)
+/// at the wheel or inside. The first one found is saved, model and installed items (its paint,
+/// light bar and so on), and from then on K brings one like it.
+fn learn(g: &Game<'_>, cfg: &Config) {
+    if !cfg.learn || learned(g).is_some() {
+        return;
+    }
+    let Ok(here) = g.player().and_then(|p| p.position()) else { return };
+    for p in g.peds_near(here, LEARN_M) {
+        if !p.is_alive() || !game_commands::is_cop(g, &p) {
+            continue;
+        }
+        let Some(car) = p.vehicle().ok().flatten() else { continue };
+        let Ok(model) = car.model() else { continue };
+        // Not the helicopter.
+        if g.vehicle_models().iter().any(|v| v.model == model && v.label().to_lowercase().contains("maverick")) {
+            continue;
+        }
+        let items: Vec<u32> = car.custom_items().map(|v| v.into_iter().filter(|i| i.installed).map(|i| i.hash).collect()).unwrap_or_default();
+        let store = g.store();
+        let text = items.iter().map(|h| format!("{h:08x}")).collect::<Vec<_>>().join(";");
+        if store.set("police_model", format!("{:#018x}", model.hash())).is_ok() && store.set("police_items", &text).is_ok() {
+            let _ = store.save();
+            zrox::log!("patrol car: learned a real police car: {model} with {} items ({text})", items.len());
+            let _ = g.notify("Saw a police car: your patrol car will look like it.");
+        }
+        return;
+    }
+}
+
+/// The police car learned from the road, if any.
+fn learned(g: &Game<'_>) -> Option<(Model, Vec<u32>)> {
+    let store = g.store();
+    let m = store.get("police_model")?;
+    let hex = m.trim().trim_start_matches("0x");
+    let model = Model::from_hash(u64::from_str_radix(hex, 16).ok().filter(|&h| h != 0)?);
+    let items = store
+        .get("police_items")
+        .map(|t| t.split(';').filter_map(|h| u32::from_str_radix(h.trim(), 16).ok()).collect())
+        .unwrap_or_default();
+    Some((model, items))
 }
 
 /// The first name in `names` (`|` between them) the game has a vehicle for, or a model hash.

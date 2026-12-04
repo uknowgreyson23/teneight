@@ -35,6 +35,10 @@ const IS_PED_BEING_ARRESTED: u64 = 0xBA01_2977_6F5F_60C5;
 /// int nodeType, float p6, BOOL p7)`: the closest point on a road, and the way the road runs.
 const GET_CLOSEST_VEHICLE_NODE_WITH_HEADING: u64 = 0x34DB_CCAB_DC30_02B3;
 
+
+/// `IS_PED_HUMAN(Ped ped)`: false for the animals (birds, dogs, ...), which are peds too.
+const IS_PED_HUMAN: u64 = 0x566D_8862_467F_F9E2;
+
 /// Which commands have been logged already (one bit each).
 static LOGGED: AtomicU32 = AtomicU32::new(0);
 
@@ -139,7 +143,31 @@ pub fn road_near(g: &Game<'_>, at: zrox::Vec3, reach: f32) -> Option<(zrox::Vec3
     ok.then(|| (p, heading.to_radians()))
 }
 
+/// Whether `ped` is a person (not a seagull or a dog). True if the game can't say.
+pub fn is_human(g: &Game<'_>, ped: &Ped<'_>) -> bool {
+    let Ok(h) = ped.handle() else { return true };
+    let mut a = Args::new();
+    a.handle(h);
+    call(g, IS_PED_HUMAN, &a, 1, 11, "IS_PED_HUMAN").map_or(true, |r| r.bool())
+}
+
 /// The driver of `car`, if someone other than the player is driving it.
 pub fn driver_of<'g>(car: &Vehicle<'g>) -> Option<Ped<'g>> {
     car.driver().ok().flatten().filter(|p| p.is_alive())
+}
+
+/// `GET_PED_RELATIONSHIP_GROUP_HASH(Ped ped)`: the name hash of the ped's relationship group.
+const GET_PED_RELATIONSHIP_GROUP_HASH: u64 = 0x9D26_A0FB_8242_2FB7;
+
+/// The relationship group `ped` is in (`None`: the game can't say).
+pub fn relationship_group(g: &Game<'_>, ped: &Ped<'_>) -> Option<u32> {
+    let h = ped.handle().ok()?;
+    let mut a = Args::new();
+    a.handle(h);
+    call(g, GET_PED_RELATIONSHIP_GROUP_HASH, &a, 1, 12, "GET_PED_RELATIONSHIP_GROUP_HASH").map(|r| r.u32())
+}
+
+/// Whether `ped` is one of the game's police (their relationship group is COP).
+pub fn is_cop(g: &Game<'_>, ped: &Ped<'_>) -> bool {
+    relationship_group(g, ped) == Some(zrox::RelationshipGroup::from_name("COP").hash())
 }

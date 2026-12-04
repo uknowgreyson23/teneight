@@ -22,6 +22,9 @@
 
 extern crate alloc;
 
+#[path = "../../shared/game_commands.rs"]
+mod game_commands;
+
 use alloc::format;
 use alloc::rc::Rc;
 use alloc::string::String;
@@ -36,6 +39,8 @@ zrox::register!(register);
 /// How long to keep trying to change (the model streaming in, the player getting out of a car).
 const CHANGE_WAIT_MS: u64 = 60_000;
 const POLL_MS: u64 = 300;
+/// How far O (and going on duty with no uniform yet) looks for a police officer to copy.
+const COP_SEARCH_M: f32 = 80.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -102,7 +107,11 @@ fn register(m: &mut Mod) {
         }
         match saved(g, &c, &s) {
             Some(u) => put_on(g, &c, &s, u),
-            None => Ok(()),
+            // No uniform yet: copy an officer if there's one about.
+            None => match officer(g, &c, false)? {
+                Some((cop, _)) => save_from(g, &c, &s, &cop),
+                None => g.notify("No uniform yet: press O near a police officer to copy theirs."),
+            },
         }
     });
 
@@ -166,12 +175,50 @@ fn copy(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
     if state.borrow().busy {
         return Ok(());
     }
-    let me = g.player()?;
-    let Some(them) = g.peds_near(me.position()?, cfg.reach).into_iter().find(|p| p.is_alive()) else {
-        return g.notify("Stand next to a police officer, then press O.");
+    let Some((them, far)) = officer(g, cfg, true)? else {
+        return g.notify("No police officer around. Stand next to one (or anyone to copy), then press O.");
     };
+    if far > cfg.reach {
+        g.notify(&format!("Copying the officer {far:.0} m away."))?;
+    }
+    save_from(g, cfg, state, &them)
+}
+
+/// Who to copy: a police officer within [`COP_SEARCH_M`] (the closest), else, if `anyone`,
+/// whoever is next to you. With how far away they are.
+fn officer<'g>(g: &'g Game<'_>, cfg: &Config, anyone: bool) -> Result<Option<(zrox::Ped<'g>, f32)>> {
+    let here = g.player()?.position()?;
+    let mut cop: Option<(zrox::Ped<'g>, f32)> = None;
+    let mut groups = Vec::new();
+    for p in g.peds_near(here, COP_SEARCH_M) {
+        if !p.is_alive() || !game_commands::is_human(g, &p) {
+            continue;
+        }
+        let d = p.position().map_or(f32::MAX, |at| at.distance(here));
+        if groups.len() < 12 {
+            groups.push(format!("{:08x}@{d:.0}m", game_commands::relationship_group(g, &p).unwrap_or(0)));
+        }
+        if game_commands::is_cop(g, &p) && cop.as_ref().map_or(true, |(_, b)| d < *b) {
+            cop = Some((p, d));
+        }
+    }
+    zrox::log!("uniform: looked for officers within {COP_SEARCH_M} m: {} (groups: {})", if cop.is_some() { "found one" } else { "none" }, groups.join(" "));
+    if cop.is_some() || !anyone {
+        return Ok(cop);
+    }
+    Ok(g.peds_near(here, cfg.reach)
+        .into_iter()
+        .find(|p| p.is_alive() && game_commands::is_human(g, p))
+        .map(|p| {
+            let d = p.position().map_or(0.0, |at| at.distance(here));
+            (p, d)
+        }))
+}
+
+/// Saves `them`'s look as the uniform and changes into it.
+fn save_from(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, them: &zrox::Ped<'_>) -> Result<()> {
     let model = them.model()?;
-    let outfit = Outfit::of(g, &them)?;
+    let outfit = Outfit::of(g, them)?;
     let items = outfit.items(g);
     outfit.release(g);
 

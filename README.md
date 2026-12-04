@@ -12,9 +12,9 @@ them, call backup.
 | --- | --- | --- |
 | `TenEight.exe` | | The launcher, a patrol sign-in sheet: your name, rank, badge number and signature for your VCPD ID, and Go on duty, which finds the running game and links the parts into it. |
 | `TenEight.Duty.asi` | F10 | "Loading your patrol officer...", ON DUTY. The police leave you alone on duty. F10 ends the shift and starts it again. |
-| `TenEight.Uniform.asi` | O, Ctrl+O | O next to a police officer copies their uniform (model and clothes) and puts you in it; every shift after starts in it. |
+| `TenEight.Uniform.asi` | O, Ctrl+O | O near a police officer (80 m) copies their uniform (model and clothes) and puts you in it; every shift after starts in it. |
 | `TenEight.Loadout.asi` | | Baton, taser and Glock, once you're in uniform. |
-| `TenEight.Patrol.asi` | K | Your patrol car, parked next to you with a blip; brought back when you've left it. |
+| `TenEight.Patrol.asi` | K | Your patrol car, parked on the road with a blip; it copies a real police car once one drives past. |
 | `TenEight.IdCheck.asi` | I, Shift+I | The person's driver license on screen, filled in and signed, with their record check under it. Hold I to turn it over. Shift+I shows your own VCPD ID. |
 | `TenEight.Detain.asi` | U, L | Stop someone (hands up), arrest them the way the game's police do (handcuffs; they walk behind you), tackle anyone who runs, put them in the back of the car, let them go. |
 | `TenEight.Backup.asi` | B | Two officers in your uniform, armed. They stay with you and fight for you. |
@@ -39,6 +39,9 @@ U next to someone stops them: they put their hands up and wait. U again and they
 arrest: you cuff them the way the game's own police do, and they walk a step behind you from
 then on. U next to a car puts them in the back, and L lets them go (cuffs off). Anyone who runs,
 whether from a stop or just legging it past you, gets tackled: catch up and press U.
+
+Aiming a gun at someone (up to 30 m) brings up a DETAIN (U) prompt above the game's own
+prompts. U then stops whoever you're aiming at, and at gunpoint nobody runs.
 
 ## The CAD
 
@@ -106,7 +109,8 @@ totals and vary from county to county.
 
 The game has no police officer model to ask for: its officers are ordinary people models dressed
 in police clothes. So TenEight copies a real one. Find an officer (around a station, or get
-wanted and wait), stand next to them and press O. [docs/uniform.md](docs/uniform.md) has what
+wanted and wait) and press O: the nearest officer within 80 m is copied, or whoever is next to
+you if there is none. Going on duty with no uniform yet copies one nearby by itself. [docs/uniform.md](docs/uniform.md) has what
 was found in the game files and how the swap works.
 
 ## The ID card

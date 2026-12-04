@@ -4,10 +4,10 @@
 //!
 //! - **U** "Police, stop right there": they stop, hands up, eyes on you. Now and then one runs
 //!   instead (`run_percent`).
-//! - **U** again: under arrest. You put them in handcuffs the way the game's police do, and from
+//! - **U** again: under arrest. The cuffs go on (the game's own handcuffs), and from
 //!   then on they walk a step behind you wherever you go.
-//! - **U** next to someone running (a runner, or anyone legging it past you): you tackle them,
-//!   and cuff them on the ground.
+//! - **U** next to someone running (a runner, or anyone legging it past you, within 4.5 m): you
+//!   tackle them, they go down hard, and the cuffs go on once they're on the ground.
 //! - **U** next to a car (yours from TenEight.Patrol, or any with a free seat): they get in the
 //!   back.
 //! - **L** lets them go: out of the car first if they're in one, and the cuffs come off.
@@ -16,9 +16,9 @@
 //! `teneight.stopped`, `teneight.ran`, `teneight.tackled`, `teneight.detained`,
 //! `teneight.in_car` and `teneight.released`.
 //!
-//! The arrest, the cuffs and the hands up are the game's own commands, which Z-ROX doesn't wrap
-//! yet (see `mods/shared/game_commands.rs`); `game_commands = false` goes back to plain stops
-//! with no cuffs.
+//! The cuffs, the hands up and telling people from animals are the game's own commands, which
+//! Z-ROX doesn't wrap yet (see `mods/shared/game_commands.rs`); `game_commands = false` goes back
+//! to plain stops with no cuffs. The tackle is physics: a hard push that throws them over.
 
 #![no_std]
 
@@ -26,6 +26,20 @@ extern crate alloc;
 
 #[path = "../../shared/game_commands.rs"]
 mod game_commands;
+
+mod aim;
+#[allow(dead_code)]
+#[path = "../../idcheck/src/card.rs"]
+mod card;
+#[allow(dead_code)]
+#[path = "../../idcheck/src/font.rs"]
+mod font;
+#[allow(dead_code)]
+#[path = "../../idcheck/src/math.rs"]
+mod math;
+#[allow(dead_code)]
+#[path = "../../idcheck/src/sign.rs"]
+mod sign;
 
 use alloc::rc::Rc;
 use core::cell::RefCell;
@@ -37,12 +51,13 @@ zrox::register!(register);
 
 /// A follow task lasts at most a minute: it's given again this often.
 const FOLLOW_AGAIN_MS: u64 = 40_000;
-/// How long the arrest may take before the cuffs go on anyway.
-const ARREST_MS: u64 = 9000;
+/// How long a tackled runner is down before the cuffs go on.
+const TACKLE_DOWN_MS: u64 = 1600;
 /// Faster than this (m/s), someone is running.
 const RUNNING: f32 = 3.0;
-/// How close you have to be to tackle someone.
-const TACKLE_REACH: f32 = 3.0;
+/// How close you have to be to tackle someone. A sprinting runner gains a metre or so between the
+/// press and the game seeing it (at 15 fps), and the game's arrest closes the rest itself.
+const TACKLE_REACH: f32 = 4.5;
 
 struct Config {
     reach: f32,
@@ -50,6 +65,8 @@ struct Config {
     run_percent: u64,
     need_duty: bool,
     game_commands: bool,
+    /// Show the DETAIN prompt while aiming at someone.
+    prompt: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -74,6 +91,8 @@ struct Held {
 struct State {
     held: Option<Held>,
     dice: u64,
+    /// The DETAIN prompt while you aim at someone.
+    prompt: aim::Prompt,
 }
 
 fn register(m: &mut Mod) {
@@ -85,8 +104,9 @@ fn register(m: &mut Mod) {
         run_percent: m.setting_u64("run_percent").map_or(8, |p| p.min(100)),
         need_duty: m.setting_bool("only_on_duty").unwrap_or(true),
         game_commands: m.setting_bool("game_commands").unwrap_or(true),
+        prompt: m.setting_bool("aim_prompt").unwrap_or(true),
     });
-    let state = Rc::new(RefCell::new(State { held: None, dice: 0x2545_F491_4F6C_DD1D }));
+    let state = Rc::new(RefCell::new(State { held: None, dice: 0x2545_F491_4F6C_DD1D, prompt: aim::Prompt::new("U") }));
 
     let (c, s) = (cfg.clone(), state.clone());
     m.action("stop_or_detain", Key::U, move |g| press(g, &c, &s));
@@ -98,9 +118,34 @@ fn register(m: &mut Mod) {
     m.export("held", "Whether someone is stopped or detained", move |_, _| {
         Ok(Args::new().with(s.borrow().held.is_some()))
     });
+    let s = state.clone();
+    m.export("held_at", "-> where the person stopped or detained is, and their heading (nothing if none)", move |g, _| {
+        let who = s.borrow().held.as_ref().map(|h| h.who);
+        match who.and_then(|h| g.ped_from_handle(h)) {
+            Some(p) => Ok(Args::new().with(p.position()?).with(p.heading()?)),
+            None => Ok(Args::new()),
+        }
+    });
+
+    // While you aim at a person: the DETAIN prompt.
+    let (c, s) = (cfg.clone(), state.clone());
+    m.on_start(move |g| {
+        let (c, s) = (c.clone(), s.clone());
+        g.every(100, move |g| {
+            let show = c.prompt && s.borrow().held.is_none() && aim::target(g).is_some() && (!c.need_duty || on_duty(g));
+            if let Err(e) = s.borrow_mut().prompt.update(g, show) {
+                zrox::log!("prompt: {e:?}");
+            }
+            Ok(Flow::Continue)
+        });
+        Ok(())
+    });
 
     let (c, s) = (cfg.clone(), state.clone());
-    m.on_unload(move |g| release(g, &c, &s, false));
+    m.on_unload(move |g| {
+        s.borrow_mut().prompt.release(g);
+        release(g, &c, &s, false)
+    });
 }
 
 fn press(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()> {
@@ -118,7 +163,10 @@ fn press(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
                 return match hold {
                     Hold::Stopped => arrest(g, cfg, state, &p, false),
                     Hold::Running if p.position()?.distance(here) <= TACKLE_REACH => arrest(g, cfg, state, &p, true),
-                    Hold::Running => g.notify("Catch up with them first."),
+                    Hold::Running => {
+                        zrox::log!("stop: runner {:.1} m away", p.position()?.distance(here));
+                        g.notify("Catch up with them first.")
+                    }
                     Hold::Arresting => g.notify("Cuffing them."),
                     Hold::Following => into_car(g, cfg, state, &p),
                     Hold::InCar => g.notify("They're in the car. L lets them go."),
@@ -129,11 +177,18 @@ fn press(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
         }
     }
 
-    let Some(them) = g.peds_near(here, cfg.reach).into_iter().find(|p| p.is_alive() && p.vehicle().ok().flatten().is_none())
-    else {
-        return g.notify("Nobody close enough.");
+    // Whoever you're aiming at (from up to 30 m), else whoever is next to you.
+    let aimed = aim::target(g);
+    let at_gunpoint = aimed.is_some();
+    let Some(them) = aimed.or_else(|| {
+        g.peds_near(here, cfg.reach).into_iter().find(|p| p.is_alive() && p.vehicle().ok().flatten().is_none() && game_commands::is_human(g, p))
+    }) else {
+        return g.notify("Nobody close enough. Aim at someone or stand next to them.");
     };
     let who = them.handle()?;
+    if at_gunpoint {
+        zrox::log!("stop: at gunpoint, {:.1} m", them.position()?.distance(here));
+    }
 
     // Legging it right past you: straight to the ground.
     let fast = them.speed().unwrap_or(0.0) > RUNNING;
@@ -144,9 +199,17 @@ fn press(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
 
     // Stir where you're standing into the dice, so it isn't the same every game.
     state.borrow_mut().dice ^= (u64::from(here.x.to_bits()) << 21 ^ u64::from(here.y.to_bits())) | 1;
-    if fast || roll(state) < cfg.run_percent {
+    // At gunpoint nobody chances it.
+    if !at_gunpoint && (fast || roll(state) < cfg.run_percent) {
         them.clear_tasks()?;
-        them.flee_from(&me.entity())?;
+        // Z-ROX's flee_from leaves them standing in GTA VI (it asks the game for a flee of no
+        // length), so they sprint off to a point 80 m the other side of them from you instead.
+        let at = them.position()?;
+        let mut away = at - here;
+        away.z = 0.0;
+        let len = away.length();
+        let away = if len > 0.1 { away * (1.0 / len) } else { me.ahead(1.0)? - here };
+        them.go_to(at + away * 80.0, Gait::Sprint)?;
         state.borrow_mut().held = Some(Held { who, hold: Hold::Running, task: None });
         zrox::log!("stop: they ran");
         g.help_text("They're running! Catch them and press U to tackle.", 4000)?;
@@ -161,67 +224,49 @@ fn press(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
         game_commands::keep_calm(g, &them, true);
     }
     state.borrow_mut().held = Some(Held { who, hold: Hold::Stopped, task: None });
-    g.help_text("Police, stop right there. U arrests them, L lets them go.", 5000)?;
+    g.help_text(
+        if at_gunpoint { "Police! Hands where I can see them. U arrests them, L lets them go." } else { "Police, stop right there. U arrests them, L lets them go." },
+        5000,
+    )?;
     g.emit("teneight.stopped", Args::new())
 }
 
-/// Under arrest: the game's own arrest (a tackle first if they're running), then cuffs, then they
-/// walk behind you.
+/// Under arrest. A runner is tackled first: knocked flat the way you're going, and cuffed once
+/// they're down. Someone standing is cuffed where they stand. Then they walk behind you.
+///
+/// The game's TASK_ARREST_PED does nothing with the player as the officer (tested on Darner:
+/// the runner ran on and the cuffs only went on nine seconds later, wherever they'd got to), so
+/// the cuffs go on with CUFF_PED.
 fn arrest(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>, p: &Ped<'_>, tackle: bool) -> Result<()> {
-    let me = g.player()?;
     let who = p.handle()?;
+    let _ = p.set_can_ragdoll(true);
     if tackle {
         zrox::log!("stop: tackle");
+        knock_down(g, p)?;
         g.emit("teneight.tackled", Args::new())?;
     }
-    let _ = p.set_can_ragdoll(true);
-    if !cfg.game_commands {
-        // Without the game's arrest: a shove to the ground for a runner, then along with you.
-        if tackle {
-            shove(g, p)?;
-        }
-        return detain(g, cfg, state, p);
+    if cfg.game_commands {
+        game_commands::keep_calm(g, p, true);
     }
 
-    game_commands::keep_calm(g, p, true);
-    if !game_commands::arrest(g, &me, p) {
-        // The game has no arrest command after all: cuffs straight on.
-        if tackle {
-            shove(g, p)?;
-        }
-        game_commands::cuff(g, p, true);
-        return detain(g, cfg, state, p);
-    }
-
-    // Wait for the cuffs to go on (or long enough), then they come along.
+    // A tackled runner gets a moment on the ground first.
     let (c, s) = (cfg.clone(), state.clone());
-    let start = g.now_ms();
-    let task = g.every(250, move |g| {
+    let task = g.after(if tackle { TACKLE_DOWN_MS } else { 250 }, move |g| {
         let still = s.borrow().held.as_ref().is_some_and(|h| h.who == who && h.hold == Hold::Arresting);
         if !still {
-            return Ok(Flow::Stop);
+            return Ok(());
         }
         let Some(p) = g.ped_from_handle(who).filter(|p| p.is_alive()) else {
             forget(g, &s);
-            return Ok(Flow::Stop);
+            return Ok(());
         };
-        let cuffed = game_commands::is_cuffed(g, &p).unwrap_or(false);
-        let late = g.now_ms().saturating_sub(start) > ARREST_MS;
-        if !(cuffed || late) {
-            return Ok(Flow::Continue);
-        }
-        if !cuffed {
-            // Taking too long: finish it here.
-            if let Ok(me) = g.player() {
-                let _ = me.clear_tasks();
-            }
+        if c.game_commands {
             game_commands::cuff(g, &p, true);
         }
         if let Some(h) = s.borrow_mut().held.as_mut() {
             h.task = None;
         }
-        detain(g, &c, &s, &p)?;
-        Ok(Flow::Stop)
+        detain(g, &c, &s, &p)
     });
     if let Some(h) = state.borrow_mut().held.as_mut() {
         h.hold = Hold::Arresting;
@@ -230,13 +275,18 @@ fn arrest(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>, p: &Ped<'_
     g.help_text(if tackle { "Tackled! Cuffing them." } else { "You're under arrest. Cuffing them." }, 4000)
 }
 
-/// Knocks `p` over: a hard push the way you're facing, a little upwards.
-fn shove(g: &Game<'_>, p: &Ped<'_>) -> Result<()> {
+/// The tackle: you turn on them and they go down hard, thrown the way you were going (forward
+/// and a little up, pushed at the hips so they topple rather than slide).
+fn knock_down(g: &Game<'_>, p: &Ped<'_>) -> Result<()> {
     let me = g.player()?;
-    let [_, forward, _] = me.basis()?;
+    let mut dir = p.position()? - me.position()?;
+    dir.z = 0.0;
+    let len = dir.length();
+    let dir = if len > 0.1 { dir * (1.0 / len) } else { me.basis()?[1] };
+    me.set_heading(zrox::heading_of(dir))?;
     let e = p.entity();
     e.activate_physics()?;
-    e.apply_force(Force::Impulse, forward * 7.0 + Vec3::UP * 2.5, Vec3::new(0.0, 0.0, 0.6), false)
+    e.apply_force(Force::Impulse, dir * 9.0 + Vec3::UP * 3.0, Vec3::new(0.0, 0.0, 0.9), false)
 }
 
 /// From now on they walk behind you.

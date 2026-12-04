@@ -24,6 +24,8 @@ extern crate alloc;
 mod card;
 #[path = "../../shared/today.rs"]
 mod today;
+#[path = "../../shared/game_commands.rs"]
+mod game_commands;
 mod citation;
 mod font;
 mod math;
@@ -244,7 +246,7 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
     let Some(them) = g
         .peds_near(here, cfg.reach)
         .into_iter()
-        .find(|p| p.is_alive() && p.health().map_or(false, |h| h > 0))
+        .find(|p| p.is_alive() && p.health().map_or(false, |h| h > 0) && game_commands::is_human(g, p))
     else {
         return g.notify("Nobody close enough to ask.");
     };

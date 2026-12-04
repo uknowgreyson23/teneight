@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.3.2
+
+- **DETAIN when you aim at someone.** Aim a gun at a person (up to 30 m) and a DETAIN (U) prompt
+  shows at the bottom right, above the game's own JACK and LOCAL ones. U stops whoever you're
+  aiming at: hands up, and at gunpoint nobody runs. U again arrests them as before.
+  `aim_prompt = false` in `TenEight.Detain.toml` hides the prompt.
+- **The uniform works without standing next to a cop.** O now copies the nearest of the game's
+  police (relationship group COP) within 80 m, and only falls back to whoever is next to you
+  when there's none. Going on duty with no uniform saved yet copies an officer nearby by itself.
+  The log lists the groups of the people it looked at.
+- **The patrol car was the Brute Police Riot truck**: "Police" in the car list matched it first.
+  The list is now four-door cars and SUVs (Vapid Stanier G2 first), and the car learns from the
+  road: when one of the game's police drives past within 120 m while you're on duty, its model
+  and paint are saved and K brings one like it from then on (`learn_from_police`). Setup moves
+  an unchanged old car list to the new one.
+- Stopping, ID checks and the uniform skip animals (birds and dogs are peds too).
+- Tackles: the runner is knocked flat the way you're going and cuffed once they're down, from
+  4.5 m; the game's arrest task did nothing with the player as the officer. Runners sprint
+  away properly instead of standing still.
+
+Not tested in the game yet: the DETAIN prompt, the uniform search and the learned patrol car.
+
 ## v0.3.1
 
 Bug fixes, from playing it on Darner (lowest settings, keyboard only).

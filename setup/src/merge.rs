@@ -21,6 +21,8 @@ const RETIRED: &[(&str, &str, &str, &str)] = &[
     // v0.3.1: GTA VI's taser is the Coil Shocker, and its Baton can't be carried.
     ("TenEight.Loadout.toml", "mod", "taser", "\"Taser|Stun Gun\""),
     ("TenEight.Loadout.toml", "mod", "baton", "\"Nightstick|Baton\""),
+    // v0.3.2: "Police" picked the Brute Police Riot truck.
+    ("TenEight.Patrol.toml", "mod", "car", "\"Police Cruiser|Police Interceptor|Sheriff Cruiser|Police|Sheriff\""),
 ];
 
 /// `key = value` on one line: the key and the value as written (trimmed).
