@@ -1,0 +1,12 @@
+Spillman CAD 6.3 Personal, as shipped with TenEight v0.3.4
+
+This is the CAD app only. The Motorola Flex manuals and logos are not included, so Help > Spillman Flex
+Library and the manual pages are empty. No password is stored in this copy: the Flex Mobile
+personal profile (user Greyson16) signs in with any password.
+
+Run SpillmanCAD.exe from this folder (or copy the folder anywhere first). Your records go to
+%LOCALAPPDATA%\SpillmanCAD. To link it to the game, run cad\Link-SpillmanCAD.ps1 from the
+TenEight folder with -Cad pointing at this folder, or let TenEight Setup do it.
+
+It's a personal simulation and roleplay tool, with no connection to real police or public
+safety systems.

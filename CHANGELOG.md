@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.4
+
+- **Spillman CAD 6.3 comes in the zip**: `ten_eight\cad\SpillmanCAD-6.3`, the CAD app ready to run
+  (SpillmanCAD.exe), for the CAD link from v0.3.0. Only the app: the Motorola Flex manuals are
+  left out (Help > Spillman Flex Library is empty), so are the Motorola logos, and no password is stored in it (the personal
+  Flex Mobile profile signs in with any password). See `READ-FIRST-TenEight.txt` in that folder.
+- The setup exe doesn't carry it: the CAD isn't copied into the game folder.
+- `tools\Pack-SpillmanCAD.ps1` makes that copy from the installed CAD; `build.ps1` adds it to the zip.
+
 ## v0.3.3
 
 The arrest animations.

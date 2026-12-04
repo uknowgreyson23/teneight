@@ -60,6 +60,17 @@ Set-Content -Path (Join-Path $out 'VERSION.txt') -Value "TenEight $version" -Enc
 $zip = Join-Path $root "dist\TenEight-$version.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path $out -DestinationPath $zip
+# Since v0.3.4 the zip carries the Spillman CAD 6.3 app too (tools\Pack-SpillmanCAD.ps1 makes it,
+# without the Motorola manuals). Not in dist\ten_eight, so Setup doesn't copy it into the game.
+$cadPack = Join-Path $root 'target\cad-pack\SpillmanCAD'
+if (Test-Path (Join-Path $cadPack 'SpillmanCAD.exe')) {
+    $stage = Join-Path $root 'target\cad-zip'
+    if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+    New-Item -ItemType Directory -Force (Join-Path $stage 'ten_eight\cad') | Out-Null
+    Copy-Item $cadPack (Join-Path $stage 'ten_eight\cad\SpillmanCAD-6.3') -Recurse
+    Compress-Archive -Path (Join-Path $stage 'ten_eight') -DestinationPath $zip -Update
+    Write-Host "Spillman CAD 6.3 added to $zip"
+}
 
 # The setup program, with everything in dist\ten_eight packed into it.
 Push-Location $root
