@@ -154,7 +154,7 @@ fn write_section(game: &Game, link: &Link) -> Result<(), String> {
     let site = game.base + link.hook_site as usize;
     let now = read(game.process, site, link.hook_new.len()).ok_or("can't read the game's code")?;
     if now != link.hook_old {
-        // Something already hooked here (Z-ROX, or Badge305 from an earlier click): a jump out of
+        // Something already hooked here (Z-ROX, or TenEight from an earlier click): a jump out of
         // the image. We take the hook over; the old copy stays in memory, no longer called.
         let jump_out = now.first() == Some(&0xE9) && {
             let rel = i32::from_le_bytes(now[1..5].try_into().unwrap()) as i64;

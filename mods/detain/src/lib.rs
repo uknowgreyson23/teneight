@@ -1,16 +1,16 @@
-//! Badge305.Detain: stop people and take them in.
+//! TenEight.Detain: stop people and take them in.
 //!
 //! On duty, next to someone:
 //!
 //! - **U** "Police, stop right there": they stop and keep their eyes on you. Now and then one
 //!   runs instead (`run_percent`).
 //! - **U** again: detained. They walk a step behind you wherever you go.
-//! - **U** next to a car (yours from Badge305.Patrol, or any with a free seat): they get in the
+//! - **U** next to a car (yours from TenEight.Patrol, or any with a free seat): they get in the
 //!   back.
 //! - **L** lets them go, out of the car first if they're in one.
 //!
-//! I (Badge305.IdCheck) still works on whoever you've stopped. Other mods hear
-//! `badge305.stopped`, `badge305.detained`, `badge305.in_car` and `badge305.released`.
+//! I (TenEight.IdCheck) still works on whoever you've stopped. Other mods hear
+//! `teneight.stopped`, `teneight.detained`, `teneight.in_car` and `teneight.released`.
 
 #![no_std]
 
@@ -53,7 +53,7 @@ struct State {
 }
 
 fn register(m: &mut Mod) {
-    m.author("Badge305").description("Stop, detain, put in the car, release");
+    m.author("TenEight").description("Stop, detain, put in the car, release");
 
     let cfg = Rc::new(Config {
         reach: m.setting_u64("reach_m").map_or(6.0, |r| r.clamp(1, 20) as f32),
@@ -80,7 +80,7 @@ fn register(m: &mut Mod) {
 
 fn press(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
     if cfg.need_duty && !on_duty(g) {
-        return g.notify("Go on duty first (Badge305.exe).");
+        return g.notify("Go on duty first (TenEight.exe).");
     }
     let me = g.player()?;
 
@@ -114,14 +114,14 @@ fn press(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
         them.flee_from(&me.entity())?;
         zrox::log!("stop: they ran");
         g.help_text("They're running!", 3000)?;
-        return g.emit("badge305.ran", Args::new());
+        return g.emit("teneight.ran", Args::new());
     }
 
     them.clear_tasks()?;
     them.face(&me.entity(), None)?;
     state.borrow_mut().held = Some(Held { who, hold: Hold::Stopped, follow: None });
     g.help_text("Police, stop right there. U detains them, L lets them go.", 5000)?;
-    g.emit("badge305.stopped", Args::new())
+    g.emit("teneight.stopped", Args::new())
 }
 
 fn detain(g: &Game<'_>, state: &Rc<RefCell<State>>, p: &Ped<'_>) -> Result<()> {
@@ -150,7 +150,7 @@ fn detain(g: &Game<'_>, state: &Rc<RefCell<State>>, p: &Ped<'_>) -> Result<()> {
         h.follow = Some(task);
     }
     g.help_text("Detained. U next to a car puts them in the back.", 5000)?;
-    g.emit("badge305.detained", Args::new())
+    g.emit("teneight.detained", Args::new())
 }
 
 fn walk_behind(g: &Game<'_>, p: &Ped<'_>) -> Result<()> {
@@ -187,7 +187,7 @@ fn into_car(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, p: &Ped<'_>)
         g.cancel(t);
     }
     g.help_text("In the back of the car. L lets them go.", 4000)?;
-    g.emit("badge305.in_car", Args::new())
+    g.emit("teneight.in_car", Args::new())
 }
 
 /// Lets whoever is held go; `say` puts it on screen.
@@ -223,7 +223,7 @@ fn release(g: &Game<'_>, state: &Rc<RefCell<State>>, say: bool) -> Result<()> {
     if say {
         g.help_text("You're free to go.", 3000)?;
     }
-    g.emit("badge305.released", Args::new())
+    g.emit("teneight.released", Args::new())
 }
 
 fn forget(g: &Game<'_>, state: &Rc<RefCell<State>>) {
@@ -246,7 +246,7 @@ fn roll(state: &Rc<RefCell<State>>) -> u64 {
 }
 
 fn on_duty(g: &Game<'_>) -> bool {
-    match g.call_export("badge305-duty", "on_duty", &Args::new()) {
+    match g.call_export("teneight-duty", "on_duty", &Args::new()) {
         Ok(a) => a.bool(0).unwrap_or(true),
         Err(_) => true,
     }

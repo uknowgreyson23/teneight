@@ -1,12 +1,12 @@
 [package]
-name = "badge305-launcher"
-description = "Badge305: puts you on duty in a running game."
+name = "teneight-launcher"
+description = "TenEight: puts you on duty in a running game."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "Badge305"
+name = "TenEight"
 path = "src/main.rs"
 
 [dependencies]
@@ -28,4 +28,3 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_Controls",
 ] }
 
-[build-dependencies]

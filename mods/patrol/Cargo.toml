@@ -1,7 +1,7 @@
 [package]
-name = "badge305-patrol"
-description = "Badge305: your patrol car, brought to you on duty."
-version = "0.0.3"
+name = "teneight-patrol"
+description = "TenEight: your patrol car, brought to you on duty."
+version = "0.0.4"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
@@ -9,7 +9,7 @@ publish = false
 [workspace]
 
 [lib]
-name = "badge305_patrol"
+name = "teneight_patrol"
 crate-type = ["cdylib"]
 
 [dependencies]

@@ -1,9 +1,9 @@
 ﻿[package]
 # The package name is the mod's folder under <game>\mods (Z-ROX reads its files from there), so it
-# matches the Badge305 folder rather than the usual lower-case crate name.
-name = "Badge305"
-description = "Badge305: ask for ID (shows the person's driver license)."
-version = "0.0.3"
+# matches the TenEight folder rather than the usual lower-case crate name.
+name = "TenEight"
+description = "TenEight: ask for ID (shows the person's driver license)."
+version = "0.0.4"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
@@ -11,7 +11,7 @@ publish = false
 [workspace]
 
 [lib]
-name = "badge305_idcheck"
+name = "teneight_idcheck"
 crate-type = ["cdylib"]
 
 [dependencies]

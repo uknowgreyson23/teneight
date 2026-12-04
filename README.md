@@ -1,23 +1,33 @@
-# Badge305
+# TenEight
 
-Police patrol for GTA VI story mode. Pick up a shift from a small launcher, load in as an
-officer and get your duty kit.
+Police patrol for GTA VI story mode. Pick up a shift from a small launcher, change into a
+uniform, get your kit and your car, and work the street: stop people, check their ID, detain
+them, call backup.
 
-**Status: 0.0.3, early.** Right now it covers the start of a shift, your car, ID checks and stops:
+10-8 is radio code for "in service". Up to v0.0.3 this was called Badge305.
 
-- **Badge305.exe**: a launcher with a Go On Duty button. It finds the running game and links the
-  Badge305 mods into it.
-- **Badge305.Duty.asi**: "Loading your patrol officer...", then the ON DUTY banner.
-- **Badge305.Loadout.asi**: a baton, a taser and a Glock, configurable in `Badge305.Loadout.toml`.
-- **Badge305.IdCheck.asi**: press I next to someone and their driver license comes up, filled in
-  with who they are (made up, but the same person always gets the same card; some licenses are
-  expired or suspended).
-- **Badge305.Patrol.asi**: press K and your patrol car is parked next to you, with a blip on the map.
-  Leave it somewhere and K brings it back.
-- **Badge305.Detain.asi**: U stops the person next to you, U again detains them (they walk behind
-  you), U next to a car puts them in the back, L lets them go. Some people run.
+**Status: v0.0.4, early.** What's in it:
 
-Callouts, traffic stops, backup and the rest are planned.
+| Part | Key | What it does |
+| --- | --- | --- |
+| `TenEight.exe` | | The launcher: Go On Duty finds the running game and links the parts into it. |
+| `TenEight.Duty.asi` | F10 | "Loading your patrol officer...", ON DUTY. The police leave you alone on duty. F10 ends the shift and starts it again. |
+| `TenEight.Uniform.asi` | O, Ctrl+O | O next to a police officer copies their uniform (model and clothes) and puts you in it; every shift after starts in it. |
+| `TenEight.Loadout.asi` | | Baton, taser and Glock, once you're in uniform. |
+| `TenEight.Patrol.asi` | K | Your patrol car, parked next to you with a blip; brought back when you've left it. |
+| `TenEight.IdCheck.asi` | I | The person's driver license on screen, filled in with who they are. |
+| `TenEight.Detain.asi` | U, L | Stop someone, detain them (they walk behind you), put them in the back of the car, let them go. Some run. |
+| `TenEight.Backup.asi` | B | Two officers in your uniform, armed. They stay with you and fight for you. |
+
+Callouts, traffic stops, a radio and arrests at the station are planned. See
+[CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
+## The uniform
+
+The game has no police officer model to ask for: its officers are ordinary people models dressed
+in police clothes. So TenEight copies a real one. Find an officer (around a station, or get
+wanted and wait), stand next to them and press O. [docs/uniform.md](docs/uniform.md) has what
+was found in the game files and how the swap works.
 
 ## The ID card
 
@@ -28,7 +38,7 @@ copy. It cuts out the front, removes the sample values (rebuilding the backgroun
 licenses you give it) and writes where each value goes, measured from the sample text.
 
 Any other card works as well: a 24/32-bit BMP and a layout file (`name = "x,y,h,w,style,width"`
-per value), named in `Badge305.IdCheck.toml`. `tools/card-preview` renders a sample with the
+per value), named in `TenEight.IdCheck.toml`. `tools/card-preview` renders a sample with the
 mod's own drawing code to check one.
 
 ## Requirements
@@ -36,40 +46,46 @@ mod's own drawing code to check one.
 - Your own copy of the Xbox Series game, version 1.0.2.1 (`game_scarlett_master.exe`).
 - A VIctory-based runtime to play it on Windows (VIctory, Darner, ...).
 
-Badge305 doesn't touch game files or saves. Everything happens in memory while the game runs.
+TenEight doesn't touch game files or saves. Everything happens in memory while the game runs.
 
 ## Install
 
-Download the release zip and extract the `Badge305` folder to `<game folder>\mods\Badge305\`.
-Start the game, load into the story, run `Badge305.exe` and click **Go On Duty**.
+Download `TenEight-v0.0.4.zip` from the releases and extract the `TenEight` folder to
+`<game folder>\mods\TenEight\`. If you had Badge305, delete `mods\Badge305`. Start the game, load
+into the story, run `TenEight.exe` and click **Go On Duty**.
 
 ## Building
 
-Needs Rust (stable, MSVC toolchain) with the `x86_64-pc-windows-msvc` target.
+Needs Rust (stable, MSVC toolchain) with the `x86_64-pc-windows-msvc` target. The launcher's
+icon and version details need `rc.exe` from the Windows SDK (it builds without them otherwise).
 
 ```powershell
-.\build.ps1            # builds into dist\Badge305
-.\build.ps1 -Install   # and copies it into C:\Games\GTA6\Grand Theft Auto VI\mods\Badge305
+.\build.ps1            # builds into dist\TenEight and dist\TenEight-v<version>.zip
+.\build.ps1 -Install   # and copies it into C:\Games\GTA6\Grand Theft Auto VI\mods\TenEight
 ```
 
 Layout:
 
 | Path | What |
 | --- | --- |
-| `launcher/` | Badge305.exe (Win32 window, links and hooks the mods into the running game) |
-| `mods/duty/` | Badge305.Duty.asi |
-| `mods/loadout/` | Badge305.Loadout.asi |
-| `mods/idcheck/` | Badge305.IdCheck.asi (`font.rs` is generated by `tools/make-font.ps1` from DejaVu Sans) |
-| `mods/patrol/` | Badge305.Patrol.asi |
-| `mods/detain/` | Badge305.Detain.asi |
-| `tools/` | Make-IdCard.ps1, card-preview, make-font.ps1 |
-| `assets/fonts/` | DejaVu Sans (see `DejaVu-LICENSE`) |
+| `launcher/` | TenEight.exe (Win32 window, links and hooks the mods into the running game); `res/teneight.ico` |
+| `mods/duty/` | TenEight.Duty.asi |
+| `mods/uniform/` | TenEight.Uniform.asi |
+| `mods/loadout/` | TenEight.Loadout.asi |
+| `mods/patrol/` | TenEight.Patrol.asi |
+| `mods/idcheck/` | TenEight.IdCheck.asi (`font.rs` is generated by `tools/make-font.ps1` from DejaVu Sans) |
+| `mods/detain/` | TenEight.Detain.asi |
+| `mods/backup/` | TenEight.Backup.asi |
 | `config/` | default settings and the player README |
-| `third_party/zrox/` | the Z-ROX mod runtime and linker Badge305 is built on |
+| `docs/` | how the uniform works, events and exports for other mods |
+| `tools/` | Make-IdCard.ps1, card-preview, make-font.ps1, make-icon.ps1 |
+| `assets/fonts/` | DejaVu Sans (see `DejaVu-LICENSE`) |
+| `third_party/zrox/` | the Z-ROX mod runtime and linker TenEight is built on |
 
 The `.asi` files are Z-ROX mods (freestanding DLLs with no imports and no entry point). The
 launcher links them, plus any other mod DLLs in `<game folder>\mods`, into a copy of the game
 file in memory and writes the result into the game process, the same way Z-ROX's injector does.
+Other mods can listen to TenEight's events and ask it things: [docs/modding.md](docs/modding.md).
 
 ## License
 

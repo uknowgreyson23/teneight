@@ -51,7 +51,7 @@ fn status(text: &str) {
 pub fn run() {
     unsafe {
         let instance = GetModuleHandleW(std::ptr::null());
-        let class = wide("Badge305Launcher");
+        let class = wide("TenEightLauncher");
         let wc = WNDCLASSW {
             style: CS_HREDRAW | CS_VREDRAW,
             lpfnWndProc: Some(proc_),
@@ -63,7 +63,7 @@ pub fn run() {
             ..std::mem::zeroed()
         };
         RegisterClassW(&wc);
-        let title = wide("Badge305");
+        let title = wide(concat!("TenEight v", env!("CARGO_PKG_VERSION")));
         let (w, h) = (380, 300);
         let x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;
         let y = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;
@@ -100,7 +100,7 @@ pub fn run() {
         status(if crate::kit::game_dir().is_some() {
             "Start the game, then click Go On Duty."
         } else {
-            "Put this folder in <game folder>\\mods\\Badge305."
+            "Put this folder in <game folder>\\mods\\TenEight."
         });
         ShowWindow(hwnd, SW_SHOW);
         UpdateWindow(hwnd);
@@ -157,8 +157,8 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             let dc = BeginPaint(hwnd, &mut ps);
             SetBkMode(dc, TRANSPARENT as i32);
             fill(dc, &RECT { left: 0, top: 0, right: 380, bottom: 6 }, BLUE);
-            text(dc, "BADGE305", RECT { left: 0, top: 26, right: 364, bottom: 66 }, 30, FW_BOLD as i32, TEXT, DT_CENTER | DT_SINGLELINE);
-            text(dc, "Vice City patrol", RECT { left: 0, top: 64, right: 364, bottom: 86 }, 16, FW_NORMAL as i32, DIM, DT_CENTER | DT_SINGLELINE);
+            text(dc, "TENEIGHT", RECT { left: 0, top: 26, right: 364, bottom: 66 }, 30, FW_BOLD as i32, TEXT, DT_CENTER | DT_SINGLELINE);
+            text(dc, "10-8, in service. Vice City patrol", RECT { left: 0, top: 64, right: 364, bottom: 86 }, 16, FW_NORMAL as i32, DIM, DT_CENTER | DT_SINGLELINE);
             let line = STATUS.lock().unwrap().clone();
             text(dc, &line, RECT { left: 20, top: 96, right: 344, bottom: 142 }, 15, FW_NORMAL as i32, TEXT, DT_CENTER | DT_WORDBREAK);
             text(dc, concat!("v", env!("CARGO_PKG_VERSION")), RECT { left: 0, top: 220, right: 356, bottom: 240 }, 13, FW_NORMAL as i32, DIM, 0x2 /* DT_RIGHT */ | DT_SINGLELINE);

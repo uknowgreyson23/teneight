@@ -1,0 +1,18 @@
+# TenEight backup.
+
+[keys]
+# Call backup; again to send them back on patrol.
+call_backup = "B"
+
+[mod]
+# How many officers come (1 to 6).
+officers = 2
+# What they carry: weapon names, | between them, or a weapon hash (0x...).
+weapon = "Glock|Combat Pistol|Pistol"
+ammo = 200
+# They fight anyone who goes for you within this many metres.
+defend_m = 40
+# A model key (0x and 16 digits) for when no uniform has been copied (TenEight.Uniform, O).
+model = ""
+# Only while on duty.
+only_on_duty = true

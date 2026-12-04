@@ -11,10 +11,10 @@ members = [
 exclude = ["mods"]
 
 [workspace.package]
-version = "0.0.3"
+version = "0.0.4"
 edition = "2021"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/uknowgreyson23/badge305"
+repository = "https://github.com/uknowgreyson23/teneight"
 
 [profile.release]
 opt-level = 3

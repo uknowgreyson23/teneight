@@ -1,4 +1,4 @@
-# Badge305 stop and detain.
+# TenEight stop and detain.
 
 [keys]
 # Next to someone: stop them. Again: detain (they walk behind you). Again next to a car: into the
@@ -14,5 +14,5 @@ reach_m = 6
 car_reach_m = 10
 # Chance someone runs when you stop them, in percent.
 run_percent = 8
-# Only while on duty (Badge305.Duty).
+# Only while on duty (TenEight.Duty).
 only_on_duty = true

@@ -1,0 +1,22 @@
+# TenEight uniform.
+#
+# The game's police are ordinary people models dressed as officers, so the uniform is copied from
+# one: stand next to a police officer and press O. It's saved (mods\teneight-uniform\store.txt)
+# and every shift after that starts in it.
+
+[keys]
+# Copy the uniform of the person next to you (and change into it).
+copy_uniform = "O"
+# Put the uniform on / take it off.
+uniform_on_off = "Ctrl+O"
+
+[mod]
+# officer: play as the officer's model, in their clothes (looks exactly like them).
+# clothes: stay your character and only put their clothes on (some pieces may not fit).
+mode = "officer"
+# Change into the uniform when the shift starts.
+wear_on_duty = true
+# How close the officer has to be, in metres.
+reach_m = 3
+# A model key (0x and 16 digits) to use instead of the copied one. Empty: the copied one.
+model = ""

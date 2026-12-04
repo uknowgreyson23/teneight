@@ -1,15 +1,15 @@
-//! Badge305.IdCheck: ask for ID.
+//! TenEight.IdCheck: ask for ID.
 //!
 //! On duty, press I (rebind as `keys.ask_for_id`) next to someone: their driver license comes up
 //! on the right of the screen for a few seconds. Press I again to put it away.
 //!
-//! The card is a picture in the Badge305 folder (`ids\leonida_license.bmp`) with a layout file
+//! The card is a picture in the TenEight folder (`ids\leonida_license.bmp`) with a layout file
 //! next to it (`ids\leonida_license.toml`) that says where each value is printed. Make-IdCard.ps1
 //! makes both from the game's own blank license texture. Any 24/32-bit BMP works with a layout of
-//! your own; see `[mod]` in Badge305.IdCheck.toml.
+//! your own; see `[mod]` in TenEight.IdCheck.toml.
 //!
 //! Who they are is made up from the person, so asking the same person twice gives the same card.
-//! Other mods hear `badge305.id_checked` (name, status) after each check.
+//! Other mods hear `teneight.id_checked` (name, status) after each check.
 
 #![no_std]
 
@@ -62,7 +62,7 @@ struct State {
 }
 
 fn register(m: &mut Mod) {
-    m.author("Badge305").description("Ask for ID: shows the person's driver license");
+    m.author("TenEight").description("Ask for ID: shows the person's driver license");
 
     let cfg = Rc::new(Config {
         card: m.setting("card").unwrap_or("ids/leonida_license.bmp").to_string(),
@@ -93,7 +93,7 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
         return Ok(());
     }
     if cfg.need_duty && !on_duty(g) {
-        return g.notify("Go on duty first (Badge305.exe).");
+        return g.notify("Go on duty first (TenEight.exe).");
     }
     let me = g.player()?;
     let here = me.position()?;
@@ -111,7 +111,7 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
             Ok(t) => state.borrow_mut().template = Some(t),
             Err(why) => {
                 zrox::log!("card: {why}");
-                return g.notify("No ID card picture: see Badge305\\README.txt (ids folder).");
+                return g.notify("No ID card picture: see TenEight\\README.txt (ids folder).");
             }
         }
     }
@@ -131,7 +131,7 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
         st.shown.serial = st.shown.serial.wrapping_add(1);
         st.shown.serial
     };
-    let name = format!("badge305_id_{serial}");
+    let name = format!("teneight_id_{serial}");
     let tex = g.create_texture(&name, img.width, img.height, &img.rgba)?;
     state.borrow_mut().shown.texture = Some(tex);
 
@@ -165,23 +165,23 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
     let full = format!("{} {}", title_case(who.first), title_case(who.last));
     g.help_text(&format!("{full}. License {status}."), (cfg.seconds * 1000) as u32)?;
     zrox::log!("ID: {full}, born {}, DLN {}, {status}", person::date(&who.born), who.dln);
-    g.emit("badge305.id_checked", Args::new().with(full.as_str()).with(status))?;
+    g.emit("teneight.id_checked", Args::new().with(full.as_str()).with(status))?;
     Ok(())
 }
 
-/// Whether Badge305.Duty says the shift has started (yes if it isn't loaded, so the check still
+/// Whether TenEight.Duty says the shift has started (yes if it isn't loaded, so the check still
 /// works on its own).
 fn on_duty(g: &Game<'_>) -> bool {
-    match g.call_export("badge305-duty", "on_duty", &Args::new()) {
+    match g.call_export("teneight-duty", "on_duty", &Args::new()) {
         Ok(a) => a.bool(0).unwrap_or(true),
         Err(_) => true,
     }
 }
 
 fn load_template(g: &Game<'_>, cfg: &Config) -> core::result::Result<(Image, Vec<(String, Slot)>), String> {
-    let bytes = g.read_mod_file(&cfg.card).map_err(|_| format!("{} not found in the Badge305 folder", cfg.card))?;
+    let bytes = g.read_mod_file(&cfg.card).map_err(|_| format!("{} not found in the TenEight folder", cfg.card))?;
     let img = card::read_bmp(&bytes).ok_or_else(|| format!("{} is not a 24- or 32-bit uncompressed BMP", cfg.card))?;
-    let text = g.read_mod_text(&cfg.layout).map_err(|_| format!("{} not found in the Badge305 folder", cfg.layout))?;
+    let text = g.read_mod_text(&cfg.layout).map_err(|_| format!("{} not found in the TenEight folder", cfg.layout))?;
     let layout = card::read_layout(&text);
     if layout.is_empty() {
         return Err(format!("{} has no fields", cfg.layout));

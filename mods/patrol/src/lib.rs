@@ -1,11 +1,11 @@
-//! Badge305.Patrol: the patrol car.
+//! TenEight.Patrol: the patrol car.
 //!
 //! On duty, press K and your car is parked next to you with a blip on the map. Press K again
 //! when you've left it somewhere and it's brought back (the old one goes); near it, K just says
 //! where it is.
 //!
 //! The game has no single "police car" model, so the car is a list of names to look for, the
-//! first one the game has wins (`car` in Badge305.Patrol.toml, `|` between names, or a model hash
+//! first one the game has wins (`car` in TenEight.Patrol.toml, `|` between names, or a model hash
 //! `0x...`). The log lists the vehicles that look like police ones the first time K is used.
 
 #![no_std]
@@ -39,7 +39,7 @@ struct State {
 }
 
 fn register(m: &mut Mod) {
-    m.author("Badge305").description("Brings your patrol car");
+    m.author("TenEight").description("Brings your patrol car");
 
     let cfg = Rc::new(Config {
         car: m
@@ -54,7 +54,7 @@ fn register(m: &mut Mod) {
     let (c, s) = (cfg.clone(), state.clone());
     m.action("patrol_car", Key::K, move |g| bring(g, &c, &s));
 
-    // Other parts (Badge305.Detain) ask where the car is.
+    // Other parts (TenEight.Detain) ask where the car is.
     let s = state.clone();
     m.export("car_position", "Where the patrol car is (a position), nothing if there's none", move |g, _| {
         let st = s.borrow();
@@ -76,7 +76,7 @@ fn register(m: &mut Mod) {
 
 fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
     if cfg.need_duty && !on_duty(g) {
-        return g.notify("Go on duty first (Badge305.exe).");
+        return g.notify("Go on duty first (TenEight.exe).");
     }
     let me = g.player()?;
     let here = me.position()?;
@@ -96,7 +96,7 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
     }
     let Some(pick) = pick_model(g, &cfg.car) else {
         zrox::log!("patrol car: none of \"{}\" is a vehicle the game has", cfg.car);
-        return g.notify("No patrol car found: set car in Badge305.Patrol.toml (see the log).");
+        return g.notify("No patrol car found: set car in TenEight.Patrol.toml (see the log).");
     };
 
     // Six metres ahead, three to the right, facing the way you are.
@@ -139,7 +139,7 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
 
     zrox::log!("patrol car: {} ({})", pick.label(), pick.model);
     g.notify(&format!("Patrol car: {}.", pick.label()))?;
-    g.emit("badge305.patrol_car", Args::new().with(pick.label().as_str()))?;
+    g.emit("teneight.patrol_car", Args::new().with(pick.label().as_str()))?;
     Ok(())
 }
 
@@ -183,7 +183,7 @@ fn list_police_looking(g: &Game<'_>) {
 }
 
 fn on_duty(g: &Game<'_>) -> bool {
-    match g.call_export("badge305-duty", "on_duty", &Args::new()) {
+    match g.call_export("teneight-duty", "on_duty", &Args::new()) {
         Ok(a) => a.bool(0).unwrap_or(true),
         Err(_) => true,
     }

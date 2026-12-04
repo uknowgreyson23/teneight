@@ -1,11 +1,11 @@
-# Badge305 ID check.
+# TenEight ID check.
 
 [keys]
 # Ask the nearest person for ID (press again to put the card away).
 ask_for_id = "I"
 
 [mod]
-# The card picture and the file that says where each value is printed, in the Badge305 folder.
+# The card picture and the file that says where each value is printed, in the TenEight folder.
 # Make-IdCard.ps1 makes both from the game's blank Leonida license (see README.txt).
 card = "ids/leonida_license.bmp"
 layout = "ids/leonida_license.toml"
@@ -19,5 +19,5 @@ reach_m = 4
 card_width = 700
 # Chance a license comes back suspended, in percent.
 suspended_percent = 6
-# Only while on duty (Badge305.Duty).
+# Only while on duty (TenEight.Duty).
 only_on_duty = true

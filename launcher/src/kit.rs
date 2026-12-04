@@ -7,11 +7,11 @@
 //!   game_scarlett_master.exe
 //!   mods\
 //!     some_other_mod.dll        linked too, so it keeps running
-//!     Badge305\
-//!       Badge305.exe
-//!       Badge305.Duty.asi
-//!       Badge305.Loadout.asi
-//!       Badge305.Loadout.toml   settings for that .asi (optional)
+//!     TenEight\
+//!       TenEight.exe
+//!       TenEight.Duty.asi
+//!       TenEight.Loadout.asi
+//!       TenEight.Loadout.toml   settings for that .asi (optional)
 //! ```
 //!
 //! An `.asi` here is a Z-ROX mod DLL with a different extension, so other loaders leave it alone.
@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use zrox_patch::mods::ModFile;
 use zrox_rt::config::Config;
 
-/// Our folder: the one Badge305.exe sits in.
+/// Our folder: the one TenEight.exe sits in.
 pub fn home() -> PathBuf {
     std::env::current_exe()
         .ok()
@@ -29,7 +29,7 @@ pub fn home() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// The game folder, if we're where we belong (`<game>\mods\Badge305`).
+/// The game folder, if we're where we belong (`<game>\mods\TenEight`).
 pub fn game_dir() -> Option<PathBuf> {
     let home = home();
     let mods = home.parent()?;
@@ -47,7 +47,7 @@ pub fn ours() -> Result<Vec<ModFile>, String> {
         .collect();
     found.sort_by_key(|p| p.file_name().unwrap_or_default().to_string_lossy().to_lowercase());
     if found.is_empty() {
-        return Err(format!("no .asi files next to Badge305.exe ({})", dir.display()));
+        return Err(format!("no .asi files next to TenEight.exe ({})", dir.display()));
     }
     found.iter().map(|p| load(p)).collect()
 }

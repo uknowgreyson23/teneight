@@ -2,13 +2,13 @@
 # game: the front of the card, with the sample values (XXX-000-..., SURNAME, 00/00/0000, ...)
 # taken out and every printed label left alone. Writes, into -Out:
 #   leonida_license.bmp           the card front, 2x size, 32-bit with rounded corners
-#   leonida_license.toml          where each value goes on it (Badge305.IdCheck reads this)
+#   leonida_license.toml          where each value goes on it (TenEight.IdCheck reads this)
 #   leonida_license_preview.png   the same card, to look at
 #
-# The texture is the game's, so it is not part of Badge305: export it from your own copy
+# The texture is the game's, so it is not part of TenEight: export it from your own copy
 # (data\ttdb\props\ttdb_props_3_3.ttpf, texture 31) and point -From at the PNG.
 #
-#   .\Make-IdCard.ps1 -From leonida_drivers_license_generic.png -Out "<game>\mods\Badge305\ids"
+#   .\Make-IdCard.ps1 -From leonida_drivers_license_generic.png -Out "<game>\mods\TenEight\ids"
 param(
     [Parameter(Mandatory)][string]$From,
     [Parameter(Mandatory)][string]$Out,
@@ -107,7 +107,7 @@ public static class IdCard
 
         var mask = new bool[512, 512];
         var toml = new StringBuilder();
-        toml.AppendLine("# Where Badge305.IdCheck prints each value on leonida_license.bmp (made by Make-IdCard.ps1).");
+        toml.AppendLine("# Where TenEight.IdCheck prints each value on leonida_license.bmp (made by Make-IdCard.ps1).");
         toml.AppendLine("# \"x,y,h,w,style,width\": top-left of the capitals, capital height, room to the right (pixels),");
         toml.AppendLine("# bold / regular / script, and a width factor for the lettering.");
         toml.AppendLine();
@@ -196,7 +196,7 @@ public static class IdCard
         front.Dispose();
 
         Directory.CreateDirectory(outDir);
-        // 32-bit BMP, bottom-up BGRA, which Badge305.IdCheck reads.
+        // 32-bit BMP, bottom-up BGRA, which TenEight.IdCheck reads.
         var data = new byte[W * H * 4];
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
         {

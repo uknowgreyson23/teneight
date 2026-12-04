@@ -1,0 +1,11 @@
+# TenEight shift.
+
+[keys]
+# End the shift (your own character back, the police watching you again) and start it again.
+toggle_duty = "F10"
+
+[mod]
+# How long "Loading your patrol officer..." stays up before you're on duty, in milliseconds.
+loading_ms = 3500
+# On duty the police don't come after you for what you do (you're one of them).
+police_ignore_you = true

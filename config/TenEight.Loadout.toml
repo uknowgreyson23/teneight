@@ -1,4 +1,4 @@
-# Badge305 duty kit. Each weapon is a list of names to try, separated by |, in the language the
+# TenEight duty kit. Each weapon is a list of names to try, separated by |, in the language the
 # game shows them. A 32-bit weapon hash (0x1234abcd) works too. Delete a line to use the default.
 
 [zrox]

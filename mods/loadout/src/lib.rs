@@ -1,11 +1,12 @@
-//! Badge305.Loadout: the duty kit.
+//! TenEight.Loadout: the duty kit.
 //!
-//! When the shift starts (`badge305.on_duty`, sent by Badge305.Duty) the player gets a baton, a
-//! taser and a Glock, in that order, so the sidearm ends up in hand.
+//! When the shift starts (`teneight.on_duty`, sent by TenEight.Duty, or `teneight.dressed` once
+//! TenEight.Uniform has you in uniform) the player gets a baton, a taser and a Glock, in that
+//! order, so the sidearm ends up in hand.
 //!
 //! Weapons are looked up by the name the game shows for them. Each slot takes a list of names to
 //! try, separated by `|`; a 32-bit hash (`0x1234abcd`) works too. Settings, in
-//! `Badge305.Loadout.toml` next to the .asi:
+//! `TenEight.Loadout.toml` next to the .asi:
 //!
 //! ```toml
 //! [mod]
@@ -40,7 +41,7 @@ struct Piece {
 }
 
 fn register(m: &mut Mod) {
-    m.author("Badge305").description("Hands out the duty kit");
+    m.author("TenEight").description("Hands out the duty kit");
 
     // Given in this order: the last one is drawn.
     let kit = [
@@ -64,7 +65,16 @@ fn register(m: &mut Mod) {
         },
     ];
 
-    m.on("badge305.on_duty", move |g, _| hand_out(g, &kit));
+    // Changing into the uniform swaps the player's ped, which leaves the weapons behind: when
+    // TenEight.Uniform is going to dress you, the kit comes once it has (`teneight.dressed`).
+    let k = kit.clone();
+    m.on("teneight.on_duty", move |g, _| {
+        if will_dress(g) {
+            return Ok(());
+        }
+        hand_out(g, &k)
+    });
+    m.on("teneight.dressed", move |g, _| hand_out(g, &kit));
 }
 
 fn hand_out(g: &Game<'_>, kit: &[Piece]) -> Result<()> {
@@ -100,6 +110,14 @@ fn hand_out(g: &Game<'_>, kit: &[Piece]) -> Result<()> {
     } else {
         g.notify(&format!("Kit issued, but no {} was found.", missing.join(" or ")))
     }
+}
+
+/// Whether TenEight.Uniform is about to put the player in a uniform.
+fn will_dress(g: &Game<'_>) -> bool {
+    g.call_export("teneight-uniform", "will_dress", &zrox::Args::new())
+        .ok()
+        .and_then(|a| a.bool(0))
+        .unwrap_or(false)
 }
 
 /// The weapon for one slot: the first name that matches, else the first of its group.

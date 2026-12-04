@@ -1,7 +1,7 @@
 [package]
-name = "badge305-detain"
-description = "Badge305: stop people, walk them to the car, let them go."
-version = "0.0.3"
+name = "teneight-detain"
+description = "TenEight: stop people, walk them to the car, let them go."
+version = "0.0.4"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
@@ -9,7 +9,7 @@ publish = false
 [workspace]
 
 [lib]
-name = "badge305_detain"
+name = "teneight_detain"
 crate-type = ["cdylib"]
 
 [dependencies]
