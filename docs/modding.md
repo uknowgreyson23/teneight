@@ -12,7 +12,7 @@ listen in or ask them things. Module names are the crate names below.
 | `teneight.dressed` | teneight-uniform | true if the uniform went on, false if it couldn't |
 | `teneight.undressed` | teneight-uniform | (none) |
 | `teneight.patrol_car` | teneight-patrol | the car's name |
-| `teneight.id_checked` | TenEight (ID check) | full name, `valid` / `EXPIRED` / `SUSPENDED` |
+| `teneight.id_checked` | TenEight (ID check) | full name, `valid` / `EXPIRED` / `SUSPENDED`, what the warrant is for (empty if none) |
 | `teneight.stopped` | teneight-detain | (none) |
 | `teneight.ran` | teneight-detain | (none) |
 | `teneight.detained` | teneight-detain | (none) |

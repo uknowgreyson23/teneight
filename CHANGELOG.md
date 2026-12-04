@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.0.5
+
+The ID check, done properly.
+
+- **Three cards**: the Leonida license, a Liberty State license for people visiting from out of
+  state (about one in eight, `out_of_state_percent`), and your own VCPD ID card.
+  `Make-IdCard.ps1` now makes all three: put the exported PNGs in the `ids` folder and run it
+  with no arguments.
+- **Printed like the real thing**: the game's own type weight and letter spacing, and ink that
+  sits in the card instead of on top of it.
+- **Signatures**: everyone signs their card by hand. Each one is written letter by letter in
+  cursive, in that person's own slant and size; some sign their whole name, some just the
+  initial and surname. The same person always signs the same way.
+- **Held up to you**: the card comes up turned a little, with a soft shadow (`tilt`, `shadow`).
+- **Record check**: under the card, the result from the car's computer: name, date of birth and
+  age, license, status, warrants and priors, with a red, amber or green stripe down the side
+  (`record_check`). Some people have warrants out (`warrant_percent`); the help text tells you
+  when they do.
+- **Your VCPD ID** (Shift+I): your name, rank, badge number and signature. Set them in
+  `TenEight.IdCheck.toml` (`officer_name`, `officer_rank`, `badge_number`), or leave them empty
+  and they're made up once and kept.
+- `teneight.id_checked` has a third value: what the warrant is for, or empty.
+- Fixed: pressing I while the card was still being made could leave it on screen.
+- In the repository: `tools/card-preview` draws every card with sample people, and
+  `tools/Make-Screenshots.ps1` makes the pictures in the README from that.
+
 ## v0.0.4
 
 The project is now called **TenEight** (10-8: "in service" on the police radio). It was Badge305

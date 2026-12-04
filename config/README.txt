@@ -1,4 +1,4 @@
-TenEight v0.0.4
+TenEight v0.0.5
 ===============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
@@ -28,6 +28,7 @@ Keys (change them in the .toml files, open them in Notepad):
     Ctrl+O   uniform on / off
     K        your patrol car
     I        ask the person next to you for ID (I again puts the card away)
+    Shift+I  show your own VCPD ID card
     U        stop the person next to you; U again: detain (they walk behind you);
              U next to a car: into the back seat
     L        let them go
@@ -49,19 +50,32 @@ TenEight.Uniform.toml (some pieces may not fit the story characters). F10 (off d
 your character back either way.
 
 
-The ID card picture
--------------------
-The ID check shows the game's own Leonida driver license, filled in. That picture belongs to the
-game, so it isn't included: make it once from your own copy.
+The ID cards
+------------
+The ID check shows the game's own cards, filled in: the Leonida driver license, the Liberty State
+license (for people visiting from out of state) and, on Shift+I, your own VCPD ID. Those pictures
+belong to the game, so they aren't included: make them once from your own copy.
 
-1. Export the blank license texture from your game: data\ttdb\props\ttdb_props_3_3.ttpf,
-   texture 31, as a PNG (leonida_drivers_license_generic.png). The licenses of Jason, Andy and
-   Donnie (ttdb_props_1_3 #1040 and #9131, ttdb_props_0_3 #3228) make the result cleaner.
+1. Export these textures from your game as PNGs and put them all in the ids folder:
+
+     leonida_drivers_license_generic.png   data\ttdb\props\ttdb_props_3_3.ttpf, texture 31
+     leonida_drivers_license_jason.png     ttdb_props_1_3, texture 1040     (these three make
+     leonida_drivers_license_andy.png      ttdb_props_1_3, texture 9131      the Leonida card
+     leonida_drivers_license_donnie.png    ttdb_props_0_3, texture 3228      cleaner)
+     liberty_state_drivers_license_lucia.png
+     vice_city_police_id.png
+
+   The last two: export them from your game files under those names. Any of them can be left
+   out; that card just won't show (without the Liberty one everyone has a Leonida license).
 2. In the ids folder, right-click > Open in Terminal, and run:
 
-     powershell -ExecutionPolicy Bypass -File .\Make-IdCard.ps1 -From <generic.png> -Others "<jason.png>,<andy.png>,<donnie.png>" -Out .
+     powershell -ExecutionPolicy Bypass -File .\Make-IdCard.ps1
 
-   It writes leonida_license.bmp and leonida_license.toml next to it.
+   It writes leonida_license, liberty_license and vcpd_id (.bmp and .toml), and a _preview.png
+   of each to look at.
+
+Your own card: set officer_name, officer_rank and badge_number in TenEight.IdCheck.toml. Left
+empty, a name and badge number are made up the first time and kept.
 
 Any other card works too: a 24- or 32-bit BMP plus a layout file saying where each value goes
 (look at leonida_license.toml for the format), named in TenEight.IdCheck.toml.
@@ -82,7 +96,7 @@ TenEight.Backup.asi     call backup
 TenEight.*.toml         the settings and keys of each part
 CHANGELOG.txt           what changed in each version
 VERSION.txt             which version this is
-ids\Make-IdCard.ps1     makes the card from your game's texture
+ids\Make-IdCard.ps1     makes the ID cards from your game's textures
 
 
 Problems
@@ -91,7 +105,8 @@ zrox.log (and mods\*.log) next to the game say what each part did.
 
 - The kit is missing a weapon: the log names what it looked for; change the names in
   TenEight.Loadout.toml to what the game calls it.
-- "No ID card picture": ids\leonida_license.bmp isn't there yet (see above).
+- "No ID card picture": ids\leonida_license.bmp isn't there yet (see above). "No VCPD ID
+  picture": the same for ids\vcpd_id.bmp.
 - K brings an odd car, or none: the log lists the vehicles whose names sound like police ones
   ("police-looking vehicles"); put one of those names in TenEight.Patrol.toml.
 - O copied the wrong person: press O again next to the right one. The saved uniform is in

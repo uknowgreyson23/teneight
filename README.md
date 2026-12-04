@@ -6,7 +6,7 @@ them, call backup.
 
 10-8 is radio code for "in service". Up to v0.0.3 this was called Badge305.
 
-**Status: v0.0.4, early.** What's in it:
+**Status: v0.0.5, early.** What's in it:
 
 | Part | Key | What it does |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ them, call backup.
 | `TenEight.Uniform.asi` | O, Ctrl+O | O next to a police officer copies their uniform (model and clothes) and puts you in it; every shift after starts in it. |
 | `TenEight.Loadout.asi` | | Baton, taser and Glock, once you're in uniform. |
 | `TenEight.Patrol.asi` | K | Your patrol car, parked next to you with a blip; brought back when you've left it. |
-| `TenEight.IdCheck.asi` | I | The person's driver license on screen, filled in with who they are. |
+| `TenEight.IdCheck.asi` | I, Shift+I | The person's driver license on screen, filled in and signed, with their record check under it. Shift+I shows your own VCPD ID. |
 | `TenEight.Detain.asi` | U, L | Stop someone, detain them (they walk behind you), put them in the back of the car, let them go. Some run. |
 | `TenEight.Backup.asi` | B | Two officers in your uniform, armed. They stay with you and fight for you. |
 
@@ -31,15 +31,34 @@ was found in the game files and how the swap works.
 
 ## The ID card
 
-The card is the game's own blank Leonida driver license with the values printed on, so it looks
-like the licenses you see in the story. That texture is the game's and isn't in this repository:
-`tools/Make-IdCard.ps1` (also in the release, under `ids`) makes the card from your own exported
-copy. It cuts out the front, removes the sample values (rebuilding the background from the other
-licenses you give it) and writes where each value goes, measured from the sample text.
+Press I next to someone and they hand over their license. It comes up on the right of the
+screen, held a little crooked with a shadow under it, and the record check from the car's
+computer comes up below: license status, warrants, priors, with a red, amber or green stripe so
+you can tell at a glance. Most people carry a Leonida license; about one in eight is visiting
+from Liberty State and carries theirs. Shift+I shows your own VCPD ID.
 
-Any other card works as well: a 24/32-bit BMP and a layout file (`name = "x,y,h,w,style,width"`
-per value), named in `TenEight.IdCheck.toml`. `tools/card-preview` renders a sample with the
-mod's own drawing code to check one.
+![A Leonida license with the record check under it](docs/screenshots/leonida.png)
+
+![A Liberty State license from someone visiting](docs/screenshots/liberty.png)
+
+![Your own VCPD ID card](docs/screenshots/vcpd.png)
+
+(Sample people made up by the mod, drawn by `tools/card-preview` with the same code.)
+
+The cards are the game's own: the blank Leonida license, Lucia's Liberty State license and the
+VCPD officer ID, with the values printed on in the weight and spacing the game uses. Everyone
+signs their card by hand: the signature is written letter by letter from a cursive alphabet,
+joined up, in that person's own slant and size, so no two look alike and the same person always
+signs the same way. Their photo is a grey placeholder.
+
+Those textures belong to the game and aren't in this repository: `tools/Make-IdCard.ps1` (also
+in the release, under `ids`) makes the cards from your own exported copies. It cuts out each
+front, takes the sample values off (rebuilding the background from the other licenses), and
+writes where each value goes, measured from the game's own text.
+
+Any other card works as well: a 24/32-bit BMP and a layout file
+(`name = "x,y,h,w,style,width,spacing,ink,align"` per value), named in `TenEight.IdCheck.toml`.
+`tools/card-preview` draws a card with a sample person to check one.
 
 ## Requirements
 
@@ -50,7 +69,7 @@ TenEight doesn't touch game files or saves. Everything happens in memory while t
 
 ## Install
 
-Download `TenEight-v0.0.4.zip` from the releases and extract the `TenEight` folder to
+Download `TenEight-v0.0.5.zip` from the releases and extract the `TenEight` folder to
 `<game folder>\mods\TenEight\`. If you had Badge305, delete `mods\Badge305`. Start the game, load
 into the story, run `TenEight.exe` and click **Go On Duty**.
 
@@ -77,8 +96,8 @@ Layout:
 | `mods/detain/` | TenEight.Detain.asi |
 | `mods/backup/` | TenEight.Backup.asi |
 | `config/` | default settings and the player README |
-| `docs/` | how the uniform works, events and exports for other mods |
-| `tools/` | Make-IdCard.ps1, card-preview, make-font.ps1, make-icon.ps1 |
+| `docs/` | how the uniform works, events and exports for other mods, the card pictures |
+| `tools/` | Make-IdCard.ps1, card-preview, Make-Screenshots.ps1, make-font.ps1, make-icon.ps1 |
 | `assets/fonts/` | DejaVu Sans (see `DejaVu-LICENSE`) |
 | `third_party/zrox/` | the Z-ROX mod runtime and linker TenEight is built on |
 
