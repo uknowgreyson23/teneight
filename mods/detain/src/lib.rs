@@ -45,7 +45,7 @@ use alloc::rc::Rc;
 use core::cell::RefCell;
 
 use zrox::query::Force;
-use zrox::{Args, Flow, Gait, Game, Key, Mod, Ped, Result, ScriptHandle, Seat, TaskId, Vec3};
+use zrox::{Args, Flow, Gait, Game, Key, Mod, Ped, RelationshipGroup, Result, ScriptHandle, Seat, TaskId, Vec3};
 
 zrox::register!(register);
 
@@ -53,6 +53,10 @@ zrox::register!(register);
 const FOLLOW_AGAIN_MS: u64 = 40_000;
 /// How long a tackled runner is down before the cuffs go on.
 const TACKLE_DOWN_MS: u64 = 1600;
+/// How long the game's arrest has to start before the cuffs go on by hand.
+const ARREST_START_MS: u64 = 1500;
+/// How long the game's arrest may run before the cuffs go on anyway.
+const ARREST_MS: u64 = 15_000;
 /// Faster than this (m/s), someone is running.
 const RUNNING: f32 = 3.0;
 /// How close you have to be to tackle someone. A sprinting runner gains a metre or so between the
@@ -67,6 +71,8 @@ struct Config {
     game_commands: bool,
     /// Show the DETAIN prompt while aiming at someone.
     prompt: bool,
+    /// The game's own arrest (grab, ground, knee, cuffs) with you as the officer.
+    arrest_animation: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -93,6 +99,8 @@ struct State {
     dice: u64,
     /// The DETAIN prompt while you aim at someone.
     prompt: aim::Prompt,
+    /// Your relationship group while the game's arrest has you in the police one.
+    own_group: Option<u32>,
 }
 
 fn register(m: &mut Mod) {
@@ -105,8 +113,9 @@ fn register(m: &mut Mod) {
         need_duty: m.setting_bool("only_on_duty").unwrap_or(true),
         game_commands: m.setting_bool("game_commands").unwrap_or(true),
         prompt: m.setting_bool("aim_prompt").unwrap_or(true),
+        arrest_animation: m.setting_bool("arrest_animation").unwrap_or(true),
     });
-    let state = Rc::new(RefCell::new(State { held: None, dice: 0x2545_F491_4F6C_DD1D, prompt: aim::Prompt::new("U") }));
+    let state = Rc::new(RefCell::new(State { held: None, dice: 0x2545_F491_4F6C_DD1D, prompt: aim::Prompt::new("U"), own_group: None }));
 
     let (c, s) = (cfg.clone(), state.clone());
     m.action("stop_or_detain", Key::U, move |g| press(g, &c, &s));
@@ -231,12 +240,14 @@ fn press(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
     g.emit("teneight.stopped", Args::new())
 }
 
-/// Under arrest. A runner is tackled first: knocked flat the way you're going, and cuffed once
-/// they're down. Someone standing is cuffed where they stand. Then they walk behind you.
+/// Under arrest. A runner is tackled first: knocked flat the way you're going. Then the game's
+/// own arrest, the one its police do (grab, ground, knee in the back, cuffs), with you as the
+/// officer; then they walk behind you with their hands cuffed behind them.
 ///
-/// The game's TASK_ARREST_PED does nothing with the player as the officer (tested on Darner:
-/// the runner ran on and the cuffs only went on nine seconds later, wherever they'd got to), so
-/// the cuffs go on with CUFF_PED.
+/// In v0.3.1 TASK_ARREST_PED did nothing with the player as the officer (tested on Darner: the
+/// runner ran on and the cuffs only went on nine seconds later). The game's police are the COP
+/// relationship group, so you're put in it while the arrest runs. If the arrest hasn't started
+/// after 1.5 s the cuffs go on by hand (CUFF_PED) as in v0.3.2.
 fn arrest(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>, p: &Ped<'_>, tackle: bool) -> Result<()> {
     let who = p.handle()?;
     let _ = p.set_can_ragdoll(true);
@@ -249,30 +260,108 @@ fn arrest(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>, p: &Ped<'_
         game_commands::keep_calm(g, p, true);
     }
 
-    // A tackled runner gets a moment on the ground first.
+    // The game's own arrest, the one its police do to you: the grab, down on the ground, a knee
+    // in the back and the cuffs. A tackled runner gets a moment on the ground first.
+    let wants_anim = cfg.game_commands && cfg.arrest_animation;
     let (c, s) = (cfg.clone(), state.clone());
-    let task = g.after(if tackle { TACKLE_DOWN_MS } else { 250 }, move |g| {
+    let start = g.now_ms();
+    let first = if tackle { TACKLE_DOWN_MS } else { 0 };
+    let mut asked = false;
+    let mut seen = false;
+    let task = g.every(250, move |g| {
         let still = s.borrow().held.as_ref().is_some_and(|h| h.who == who && h.hold == Hold::Arresting);
         if !still {
-            return Ok(());
+            return Ok(Flow::Stop);
         }
         let Some(p) = g.ped_from_handle(who).filter(|p| p.is_alive()) else {
+            police_off(g, &s);
             forget(g, &s);
-            return Ok(());
+            return Ok(Flow::Stop);
         };
+        let waited = g.now_ms().saturating_sub(start);
+        if waited < first {
+            return Ok(Flow::Continue);
+        }
+        if wants_anim && !asked {
+            asked = true;
+            if start_game_arrest(g, &s, &p) {
+                return Ok(Flow::Continue);
+            }
+        }
+        if asked && s.borrow().own_group.is_some() {
+            let me = g.player()?;
+            let busy = game_commands::is_arresting(g, &me).unwrap_or(false) || game_commands::is_being_arrested(g, &p).unwrap_or(false);
+            if busy && !seen {
+                seen = true;
+                zrox::log!("stop: the game's arrest started after {} ms", waited - first);
+            }
+            let cuffed = game_commands::is_cuffed(g, &p).unwrap_or(false);
+            let since = waited - first;
+            if !cuffed && ((seen && busy && since < ARREST_MS) || (!seen && since < ARREST_START_MS)) {
+                return Ok(Flow::Continue);
+            }
+            zrox::log!(
+                "stop: the game's arrest {} ({} ms, cuffed {cuffed})",
+                if seen { "ran" } else { "didn't start: cuffs on by hand" },
+                since
+            );
+            if !(seen && cuffed) && !busy {
+                let _ = me.clear_tasks();
+            }
+            police_off(g, &s);
+        }
         if c.game_commands {
-            game_commands::cuff(g, &p, true);
+            if !game_commands::is_cuffed(g, &p).unwrap_or(false) {
+                game_commands::cuff(g, &p, true);
+            }
+            game_commands::handcuff_pose(g, &p, true);
         }
         if let Some(h) = s.borrow_mut().held.as_mut() {
             h.task = None;
         }
-        detain(g, &c, &s, &p)
+        detain(g, &c, &s, &p)?;
+        Ok(Flow::Stop)
     });
     if let Some(h) = state.borrow_mut().held.as_mut() {
         h.hold = Hold::Arresting;
         h.task = Some(task);
     }
     g.help_text(if tackle { "Tackled! Cuffing them." } else { "You're under arrest. Cuffing them." }, 4000)
+}
+
+/// Asks the game for its arrest with you as the officer. The game's police are the COP
+/// relationship group, and its arrest did nothing for the player in v0.3.1, so you're in that
+/// group while it runs ([`police_off`] puts you back).
+fn start_game_arrest(g: &Game<'_>, state: &Rc<RefCell<State>>, p: &Ped<'_>) -> bool {
+    let Ok(me) = g.player() else { return false };
+    let cop = RelationshipGroup::from_name("COP");
+    if state.borrow().own_group.is_none() {
+        let own = game_commands::relationship_group(g, &me).unwrap_or(RelationshipGroup::PLAYER.hash());
+        if g.has_relationship_group(cop) && me.set_relationship_group(cop).is_ok() {
+            state.borrow_mut().own_group = Some(own);
+        } else {
+            zrox::log!("stop: no COP group in this game");
+        }
+    }
+    if game_commands::arrest(g, &me, p) {
+        zrox::log!("stop: asked the game for its arrest");
+        if state.borrow().own_group.is_none() {
+            // Not in the police group: still worth a try, watched the same way.
+            state.borrow_mut().own_group = Some(RelationshipGroup::PLAYER.hash());
+        }
+        true
+    } else {
+        police_off(g, state);
+        false
+    }
+}
+
+/// Back to your own relationship group after the game's arrest.
+fn police_off(g: &Game<'_>, state: &Rc<RefCell<State>>) {
+    let Some(own) = state.borrow_mut().own_group.take() else { return };
+    if let Ok(me) = g.player() {
+        let _ = me.set_relationship_group(RelationshipGroup::from_hash(own));
+    }
 }
 
 /// The tackle: you turn on them and they go down hard, thrown the way you were going (forward
@@ -369,9 +458,11 @@ fn release(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, say: bool) ->
             let _ = me.clear_tasks();
         }
     }
+    police_off(g, state);
     if let Some(p) = g.ped_from_handle(held.who).filter(|p| p.is_alive()) {
         if cfg.game_commands {
             game_commands::cuff(g, &p, false);
+            game_commands::handcuff_pose(g, &p, false);
             game_commands::keep_calm(g, &p, false);
         }
         p.clear_tasks()?;
@@ -402,6 +493,7 @@ fn release(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, say: bool) ->
 }
 
 fn forget(g: &Game<'_>, state: &Rc<RefCell<State>>) {
+    police_off(g, state);
     if let Some(h) = state.borrow_mut().held.take() {
         if let Some(t) = h.task {
             g.cancel(t);

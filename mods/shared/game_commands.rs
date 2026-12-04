@@ -171,3 +171,25 @@ pub fn relationship_group(g: &Game<'_>, ped: &Ped<'_>) -> Option<u32> {
 pub fn is_cop(g: &Game<'_>, ped: &Ped<'_>) -> bool {
     relationship_group(g, ped) == Some(zrox::RelationshipGroup::from_name("COP").hash())
 }
+
+/// `SET_ENABLE_HANDCUFFS(Ped ped, BOOL toggle, BOOL p2)`: the cuffed pose, hands behind the back
+/// (and no fighting or climbing while it's on).
+const SET_ENABLE_HANDCUFFS: u64 = 0x2A9A_BD05_20E5_074A;
+/// `IS_PED_ARRESTING_ANY_PED(Ped ped)`: whether `ped` is in the middle of an arrest.
+const IS_PED_ARRESTING_ANY_PED: u64 = 0x2AD2_42DA_5633_87A9;
+
+/// The cuffed pose (hands behind the back) on or off.
+pub fn handcuff_pose(g: &Game<'_>, ped: &Ped<'_>, on: bool) -> bool {
+    let Ok(h) = ped.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h).bool(on).bool(false);
+    call(g, SET_ENABLE_HANDCUFFS, &a, 0, 13, "SET_ENABLE_HANDCUFFS").is_some()
+}
+
+/// Whether `ped` is arresting someone right now (`None`: the game has no such command).
+pub fn is_arresting(g: &Game<'_>, ped: &Ped<'_>) -> Option<bool> {
+    let h = ped.handle().ok()?;
+    let mut a = Args::new();
+    a.handle(h);
+    call(g, IS_PED_ARRESTING_ANY_PED, &a, 1, 14, "IS_PED_ARRESTING_ANY_PED").map(|r| r.bool())
+}

@@ -36,9 +36,10 @@ next to the form shows it as you go. Then start the game and click Go on duty.
 ## Arrests
 
 U next to someone stops them: they put their hands up and wait. U again and they're under
-arrest: you cuff them the way the game's own police do, and they walk a step behind you from
-then on. U next to a car puts them in the back, and L lets them go (cuffs off). Anyone who runs,
-whether from a stop or just legging it past you, gets tackled: catch up and press U.
+arrest: you do what the game's police do to Jason (grab them, take them to the ground, knee in
+the back, cuffs), and they walk a step behind you from then on, hands cuffed behind them.
+U next to a car puts them in the back, and L lets them go (cuffs off). Anyone who runs, whether
+from a stop or just legging it past you, gets tackled: catch up and press U.
 
 Aiming a gun at someone (up to 30 m) brings up a DETAIN (U) prompt above the game's own
 prompts. U then stops whoever you're aiming at, and at gunpoint nobody runs.

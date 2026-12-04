@@ -23,3 +23,7 @@ game_commands = true
 # Aiming a gun at someone (up to 30 m) shows a DETAIN prompt at the bottom right; U then stops
 # whoever you're aiming at, hands up, and at gunpoint nobody runs. false hides the prompt.
 aim_prompt = true
+# The game's own arrest, the one its police do to you (the grab, down on the ground, a knee in the
+# back, the cuffs), with you as the officer. If the game doesn't start it within 1.5 s the cuffs
+# go on by hand. false: always by hand.
+arrest_animation = true

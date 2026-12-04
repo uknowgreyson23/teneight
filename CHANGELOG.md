@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.3.3
+
+The arrest animations.
+
+- **Arrests now play the game's own arrest**, the one its police do to Jason: the grab, down on
+  the ground, a knee in the back and the cuffs, with you as the officer. Up to v0.3.2 there was
+  no animation at all: the cuffs just appeared. The game's arrest did nothing for the player in
+  v0.3.1, so while it runs you're put in the game's police group (COP), and put back after.
+  A tackled runner gets the arrest on the ground. If the game doesn't start it within 1.5 s the
+  cuffs go on by hand as before, and the log says which happened.
+- **Cuffed people hold their hands behind their back** (the game's handcuffed pose) while they
+  walk with you and sit in the car; letting them go takes it off.
+- `arrest_animation = false` in `TenEight.Detain.toml` goes back to cuffs by hand.
+
+Not tested in the game yet: the arrest animation and the cuffed pose.
+
 ## v0.3.2
 
 - **DETAIN when you aim at someone.** Aim a gun at a person (up to 30 m) and a DETAIN (U) prompt
