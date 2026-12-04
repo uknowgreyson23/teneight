@@ -25,7 +25,8 @@ $parts = @(
     @('idcheck', 'teneight_idcheck', 'TenEight.IdCheck'),
     @('detain', 'teneight_detain', 'TenEight.Detain'),
     @('backup', 'teneight_backup', 'TenEight.Backup'),
-    @('traffic', 'teneight_traffic', 'TenEight.Traffic')
+    @('traffic', 'teneight_traffic', 'TenEight.Traffic'),
+    @('els', 'teneight_els', 'TenEight.ELS')
 )
 
 foreach ($p in $parts) {

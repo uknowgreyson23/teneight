@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.2.2
+
+- **ELS, emergency lights and sirens** (`TenEight.ELS.asi`), for your patrol car or any police
+  car, modelled on ELS-V:
+  - **J** light stages: 1 the amber traffic advisor sweeping across the back, 2 red and blue on
+    the light bar, 3 everything (bar, grille, back) flashing fast with wig-wag headlights.
+  - **N** flash patterns: alternate, quad flash, sweep, strobe, wig-wag.
+  - **Comma** cruise lights, **Period** takedowns, **Minus** scene lights.
+  - **G** siren, **1** to **4** wail, yelp, phaser, hi-lo, **H** (hold) air horn. The tones are
+    made by TenEight, not recorded, and loop without a click.
+  - Cars ahead pull over to the right while the siren is on (`traffic_yields`).
+  - A control panel at the bottom of the screen shows the stage, the siren tone, the horn and
+    the extra lights (**P** hides it).
+  - Settings in `TenEight.ELS.toml`: keys, light range and brightness, light bar height, siren
+    volume, `any_vehicle`.
+- The lights use the game's `DRAW_LIGHT_WITH_RANGE` and the wig-wag `SET_VEHICLE_LIGHTS`, from
+  the GTA VI NativeDB (not checked by Z-ROX yet). If the lights don't show, try
+  `draw_as_script = false`.
+- New export `teneight-els` / `state`.
+
 ## v0.2.1
 
 - **Citations, eSummons style.** Y at a traffic stop writes a Uniform Traffic Citation the way

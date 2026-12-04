@@ -6,7 +6,7 @@ them, call backup.
 
 10-8 is radio code for "in service". Up to v0.0.3 this was called Badge305.
 
-**Status: v0.2.1, early.** What's in it:
+**Status: v0.2.2, early.** What's in it:
 
 | Part | Key | What it does |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ them, call backup.
 | `TenEight.IdCheck.asi` | I, Shift+I | The person's driver license on screen, filled in and signed, with their record check under it. Hold I to turn it over. Shift+I shows your own VCPD ID. |
 | `TenEight.Detain.asi` | U, L | Stop someone (hands up), arrest them the way the game's police do (handcuffs; they walk behind you), tackle anyone who runs, put them in the back of the car, let them go. |
 | `TenEight.Backup.asi` | B | Two officers in your uniform, armed. They stay with you and fight for you. |
+| `TenEight.ELS.asi` | J, G, 1-4, H, N, P | Emergency lights and sirens: light stages, flash patterns, wig-wag headlights, cruise, takedown and scene lights, wail / yelp / phaser / hi-lo and an air horn, traffic pulling over, a control panel. |
 | `TenEight.Traffic.asi` | T, Y, Shift+Y | Traffic stops: T behind a car pulls it over to the shoulder. Walk up, check their license, order them out; Y writes an eSummons-style citation under the Florida Statutes, Shift+Y a written warning. Some floor it. |
 
 Callouts, a radio and arrests at the station are planned. See
@@ -37,6 +38,22 @@ U next to someone stops them: they put their hands up and wait. U again and they
 arrest: you cuff them the way the game's own police do, and they walk a step behind you from
 then on. U next to a car puts them in the back, and L lets them go (cuffs off). Anyone who runs,
 whether from a stop or just legging it past you, gets tackled: catch up and press U.
+
+## Lights and sirens
+
+ELS for your police car, in the spirit of ELS-V on GTA V:
+
+- **J** steps through the light stages: 1 the amber traffic advisor across the back, 2 the red
+  and blue on the light bar, 3 everything flashing hard with the headlights wig-wagging.
+- **G** turns the siren on. **1** to **4** pick wail, yelp, phaser or hi-lo, and holding **H**
+  sounds the air horn.
+- **N** changes the flash pattern: alternate, quad flash, sweep, strobe, wig-wag.
+- **Comma**, **Period** and **Minus** add cruise lights, takedowns and scene lights.
+- With the siren on, the cars ahead pull over to the right. A control panel at the bottom of the
+  screen shows what's on (**P** hides it).
+
+The game's own siren isn't something a mod can switch yet, so the lights are drawn into the
+world every frame and the siren tones are made by TenEight itself and played through Windows.
 
 ## Traffic stops
 
@@ -112,7 +129,7 @@ TenEight doesn't touch game files or saves. Everything happens in memory while t
 
 ## Install
 
-Download `TenEight-Setup-v0.2.1.exe` from the releases and run it. It finds the game (or you
+Download `TenEight-Setup-v0.2.2.exe` from the releases and run it. It finds the game (or you
 point it there), makes the mods folder if there isn't one or lets you pick it, and puts TenEight
 in `<game folder>\mods\ten_eight\`. It can also make the desktop and Start menu shortcuts, and
 your ID cards if you've exported the card textures. An older TenEight in `mods\TenEight` is moved
@@ -121,7 +138,7 @@ Installed apps.
 
 ![TenEight Setup](docs/screenshots/setup.png)
 
-Without setup: extract the `ten_eight` folder from `TenEight-v0.2.1.zip` into
+Without setup: extract the `ten_eight` folder from `TenEight-v0.2.2.zip` into
 `<game folder>\mods\`.
 
 Then start the game, load into the story, run `TenEight.exe` and click **Go on duty**.
@@ -151,7 +168,8 @@ Layout:
 | `mods/detain/` | TenEight.Detain.asi |
 | `mods/backup/` | TenEight.Backup.asi |
 | `mods/traffic/` | TenEight.Traffic.asi |
-| `mods/shared/` | `game_commands.rs`: game commands from the GTA VI NativeDB, used by detain and traffic stops |
+| `mods/els/` | TenEight.ELS.asi (`siren.rs` makes the siren tones) |
+| `mods/shared/` | `game_commands.rs`: game commands from the GTA VI NativeDB, used by detain, traffic stops and ELS |
 | `config/` | default settings and the player README |
 | `docs/` | how the uniform works, events and exports for other mods, the card pictures |
 | `tools/` | Make-IdCard.ps1, card-preview, Make-Screenshots.ps1, make-font.ps1, make-icon.ps1 |

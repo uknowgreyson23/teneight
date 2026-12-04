@@ -98,6 +98,27 @@ pub fn is_being_arrested(g: &Game<'_>, ped: &Ped<'_>) -> Option<bool> {
     call(g, IS_PED_BEING_ARRESTED, &a, 1, 6, "IS_PED_BEING_ARRESTED").map(|r| r.bool())
 }
 
+/// `DRAW_LIGHT_WITH_RANGE(Vector3 pos, int r, int g, int b, float range, float intensity)`: a
+/// light at `pos` for this frame (call it every frame to keep it lit).
+const DRAW_LIGHT_WITH_RANGE: u64 = 0xF206_D80B_2D26_1FB3;
+/// `SET_VEHICLE_LIGHTS(Vehicle vehicle, int state)`: 0 as normal, 1 off, 2 on.
+const SET_VEHICLE_LIGHTS: u64 = 0x6AD3_5182_9D60_F5F1;
+
+/// A coloured light at `at` for this frame, lighting `range` metres around it.
+pub fn draw_light(g: &Game<'_>, at: zrox::Vec3, rgb: [u8; 3], range: f32, intensity: f32) -> bool {
+    let mut a = Args::new();
+    a.vec3(at).i32(i32::from(rgb[0])).i32(i32::from(rgb[1])).i32(i32::from(rgb[2])).f32(range).f32(intensity);
+    call(g, DRAW_LIGHT_WITH_RANGE, &a, 0, 7, "DRAW_LIGHT_WITH_RANGE").is_some()
+}
+
+/// A vehicle's headlights: 0 as normal, 1 off, 2 on.
+pub fn vehicle_lights(g: &Game<'_>, car: &Vehicle<'_>, state: i32) -> bool {
+    let Ok(h) = car.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h).i32(state);
+    call(g, SET_VEHICLE_LIGHTS, &a, 0, 8, "SET_VEHICLE_LIGHTS").is_some()
+}
+
 /// The driver of `car`, if someone other than the player is driving it.
 pub fn driver_of<'g>(car: &Vehicle<'g>) -> Option<Ped<'g>> {
     car.driver().ok().flatten().filter(|p| p.is_alive())

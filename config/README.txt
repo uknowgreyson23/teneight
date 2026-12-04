@@ -1,4 +1,4 @@
-TenEight v0.2.1
+TenEight v0.2.2
 ===============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
@@ -10,7 +10,7 @@ delete it yourself.
 
 Install
 -------
-The easy way: run TenEight-Setup-v0.2.1.exe (from the same releases page). It finds the game,
+The easy way: run TenEight-Setup-v0.2.2.exe (from the same releases page). It finds the game,
 makes the mods folder if there isn't one, puts TenEight in <game folder>\mods\ten_eight\, and
 can make shortcuts and your ID cards. Remove it again from Settings > Apps > Installed apps.
 
@@ -47,9 +47,26 @@ Keys (change them in the .toml files, open them in Notepad):
     B        call backup (B again sends them back)
     T        in your car: pull over the car in front (see Traffic stops)
     Y        write a citation at a traffic stop (Shift+Y: a written warning)
+    J, G, H  lights, siren, horn in your car (see Lights and sirens)
     F10      end the shift / start it again
 
 On duty the police don't come after you.
+
+
+Lights and sirens (ELS)
+-----------------------
+In your patrol car, or any police car:
+
+    J        light stage: 1 traffic advisor (amber, back), 2 light bar, 3 everything, then off
+    G        siren on / off
+    1 2 3 4  siren tone: wail, yelp, phaser, hi-lo
+    H        air horn (hold)
+    N        next flash pattern
+    ,        cruise lights      .  takedown lights      -  scene lights
+    P        show / hide the control panel
+
+With the siren on, the cars ahead pull over to the right. The siren and horn are made by
+TenEight and played through Windows; siren_volume in TenEight.ELS.toml sets how loud.
 
 
 Traffic stops
@@ -129,6 +146,7 @@ TenEight.IdCheck.asi    ask for ID
 TenEight.Detain.asi     stop, detain, release
 TenEight.Backup.asi     call backup
 TenEight.Traffic.asi    traffic stops
+TenEight.ELS.asi        lights and sirens
 TenEight.*.toml         the settings and keys of each part
 CHANGELOG.txt           what changed in each version
 VERSION.txt             which version this is
@@ -153,6 +171,8 @@ zrox.log (and mods\*.log) next to the game say what each part did.
 - "Get out of the car to change": changing into the uniform only works on foot.
 - Arrests go wrong (no cuffs, you get stuck in the arrest, odd moves): set game_commands = false
   in TenEight.Detain.toml. Stops then work as before, with a shove for a tackle and no cuffs.
+- The ELS lights don't show: set draw_as_script = false in TenEight.ELS.toml. No siren sound:
+  zrox.log says whether Windows' sound player was found ("siren: ...").
 - A pulled-over driver acts oddly (hands up wrong, or not at all): set game_commands = false in
   TenEight.Traffic.toml. That leaves out the two game commands Z-ROX hasn't checked yet.
 

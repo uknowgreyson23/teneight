@@ -1,0 +1,42 @@
+# TenEight emergency lights and sirens (ELS).
+
+[keys]
+# Light stages: 1 traffic advisor, 2 light bar, 3 everything (headlights wig-wag), then off.
+light_stage = "J"
+# Siren on / off (goes to stage 3).
+siren = "G"
+# Siren tones.
+tone_wail = "1"
+tone_yelp = "2"
+tone_phaser = "3"
+tone_hilo = "4"
+# Air horn, for as long as you hold it (set horn_key below to the same key if you change it).
+horn = "H"
+# Next flash pattern.
+pattern = "N"
+# Cruise lights (steady), takedowns (white, ahead), scene lights (white, both sides).
+cruise_lights = "Comma"
+takedowns = "Period"
+scene_lights = "Minus"
+# Show / hide the control panel.
+panel = "P"
+
+[mod]
+# The key held for the horn (the same as horn above).
+horn_key = "H"
+# How far the lights reach, in metres, and how bright they are.
+light_range = 14
+light_intensity = 7
+# How high the light bar sits (1 = a sedan's roof; more for SUVs and vans).
+bar_height = 1.0
+# Siren and horn volume, 0 to 100.
+siren_volume = 70
+# Cars ahead pull over to the right while your siren is on.
+traffic_yields = true
+# Works in any car, not just police ones (your TenEight.Patrol car always counts).
+any_vehicle = false
+# Draw the lights as one of the game's running scripts would (the way the game expects). Set
+# to false if the lights don't show.
+draw_as_script = true
+# Only while on duty (TenEight.Duty).
+only_on_duty = true

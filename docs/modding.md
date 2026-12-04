@@ -43,6 +43,7 @@ m.on("teneight.id_checked", |g, a| {
 | teneight-patrol | `car_position` | the patrol car's position, nothing if there's none |
 | teneight-detain | `held` | bool: someone is stopped or detained |
 | teneight-traffic | `stopped` | bool: a traffic stop is going on |
+| teneight-els | `state` | light stage (0 to 3), whether the siren is on, the tone (`WAIL`, `YELP`, `PHASER`, `HI-LO`) |
 | ten_eight | `write_citation` | takes the driver's model hash and pool slot, the offense (`speeding`, `red_light`, ... see `mods/idcheck/src/citation.rs`), posted and clocked mph (0 if none), make, model, location, and true for a warning; shows it and saves the `.ticket`; returns the citation number, the amount and the statute |
 
 ```rust

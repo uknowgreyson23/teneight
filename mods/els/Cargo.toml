@@ -1,0 +1,27 @@
+[package]
+name = "teneight-els"
+description = "TenEight: emergency lights and sirens for your police car."
+version = "0.2.2"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[lib]
+name = "teneight_els"
+crate-type = ["cdylib"]
+
+[dependencies]
+zrox = { path = "../../third_party/zrox/crates/zrox" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+debug = false
+strip = true
