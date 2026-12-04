@@ -1,4 +1,4 @@
-TenEight v0.0.5
+TenEight v0.0.6
 ===============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
@@ -19,7 +19,9 @@ so that TenEight.exe ends up next to the .asi files, two folders below game_scar
 Play
 ----
 1. Start the game the way you usually do and load into the story.
-2. Run TenEight.exe and click Go On Duty.
+2. Run TenEight.exe. The first time, fill in your name, rank and badge number and sign in the
+   box with the mouse: that goes on your VCPD ID card (Shift+I in the game). Then click
+   Go on duty.
 3. In the game: "Loading your patrol officer...", then ON DUTY, then your kit.
 
 Keys (change them in the .toml files, open them in Notepad):
@@ -74,8 +76,9 @@ belong to the game, so they aren't included: make them once from your own copy.
    It writes leonida_license, liberty_license and vcpd_id (.bmp and .toml), and a _preview.png
    of each to look at.
 
-Your own card: set officer_name, officer_rank and badge_number in TenEight.IdCheck.toml. Left
-empty, a name and badge number are made up the first time and kept.
+Your own card: fill it in in TenEight.exe (name, rank, badge number, signature). Left empty,
+a name and badge number are made up the first time and kept. They are saved in
+TenEight.IdCheck.toml (officer_name, officer_rank, badge_number) and signature.txt.
 
 Any other card works too: a 24- or 32-bit BMP plus a layout file saying where each value goes
 (look at leonida_license.toml for the format), named in TenEight.IdCheck.toml.
@@ -96,6 +99,7 @@ TenEight.Backup.asi     call backup
 TenEight.*.toml         the settings and keys of each part
 CHANGELOG.txt           what changed in each version
 VERSION.txt             which version this is
+signature.txt           your signature, once you have drawn one in TenEight.exe
 ids\Make-IdCard.ps1     makes the ID cards from your game's textures
 
 

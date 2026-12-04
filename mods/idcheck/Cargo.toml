@@ -3,7 +3,7 @@
 # matches the TenEight folder rather than the usual lower-case crate name.
 name = "TenEight"
 description = "TenEight: ask for ID (shows the person's driver license)."
-version = "0.0.5"
+version = "0.0.6"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false

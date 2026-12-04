@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.0.6
+
+- **The launcher is a patrol sign-in sheet now.** Fill in your first and last name, rank and
+  badge number ("New number" makes one up), and sign with the mouse. Your VCPD ID card is right
+  next to it, filled in as you type, the way the game will show it. It's saved when you go on
+  duty or close the window.
+- **Your signature on your card**: Shift+I in the game shows your VCPD ID signed with what you
+  drew (`signature.txt` next to TenEight.exe; delete it and the card is signed from your name
+  instead). Name, rank and badge number go in `TenEight.IdCheck.toml` as before.
+- Sharp on high-DPI screens.
+
 ## v0.0.5
 
 The ID check, done properly.

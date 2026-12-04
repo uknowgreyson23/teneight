@@ -6,11 +6,11 @@ them, call backup.
 
 10-8 is radio code for "in service". Up to v0.0.3 this was called Badge305.
 
-**Status: v0.0.5, early.** What's in it:
+**Status: v0.0.6, early.** What's in it:
 
 | Part | Key | What it does |
 | --- | --- | --- |
-| `TenEight.exe` | | The launcher: Go On Duty finds the running game and links the parts into it. |
+| `TenEight.exe` | | The launcher, a patrol sign-in sheet: your name, rank, badge number and signature for your VCPD ID, and Go on duty, which finds the running game and links the parts into it. |
 | `TenEight.Duty.asi` | F10 | "Loading your patrol officer...", ON DUTY. The police leave you alone on duty. F10 ends the shift and starts it again. |
 | `TenEight.Uniform.asi` | O, Ctrl+O | O next to a police officer copies their uniform (model and clothes) and puts you in it; every shift after starts in it. |
 | `TenEight.Loadout.asi` | | Baton, taser and Glock, once you're in uniform. |
@@ -21,6 +21,14 @@ them, call backup.
 
 Callouts, traffic stops, a radio and arrests at the station are planned. See
 [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
+## The launcher
+
+TenEight.exe is the sign-in sheet for your shift. Put in your name, rank and badge number and
+sign with the mouse: that's what goes on your VCPD ID card in the game (Shift+I), and the card
+next to the form shows it as you go. Then start the game and click Go on duty.
+
+![The TenEight launcher](docs/screenshots/launcher.png)
 
 ## The uniform
 
@@ -69,7 +77,7 @@ TenEight doesn't touch game files or saves. Everything happens in memory while t
 
 ## Install
 
-Download `TenEight-v0.0.5.zip` from the releases and extract the `TenEight` folder to
+Download `TenEight-v0.0.6.zip` from the releases and extract the `TenEight` folder to
 `<game folder>\mods\TenEight\`. If you had Badge305, delete `mods\Badge305`. Start the game, load
 into the story, run `TenEight.exe` and click **Go On Duty**.
 
