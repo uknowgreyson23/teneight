@@ -1,4 +1,4 @@
-TenEight v0.1.0
+TenEight v0.1.1
 ===============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
@@ -10,7 +10,7 @@ delete it yourself.
 
 Install
 -------
-The easy way: run TenEight-Setup-v0.1.0.exe (from the same releases page). It finds the game,
+The easy way: run TenEight-Setup-v0.1.1.exe (from the same releases page). It finds the game,
 makes the mods folder if there isn't one, puts TenEight in <game folder>\mods\ten_eight\, and
 can make shortcuts and your ID cards. Remove it again from Settings > Apps > Installed apps.
 
@@ -43,9 +43,26 @@ Keys (change them in the .toml files, open them in Notepad):
              U next to a car: into the back seat
     L        let them go
     B        call backup (B again sends them back)
+    T        in your car: pull over the car in front (see Traffic stops)
+    Y        write a ticket at a traffic stop (Shift+Y: a warning)
     F10      end the shift / start it again
 
 On duty the police don't come after you.
+
+
+Traffic stops
+-------------
+Drive up behind a car and press T. They pull onto the shoulder a little way ahead and stop.
+Walk up to the driver's window:
+
+    I        their license, and the record check
+    T        "Step out of the car": they stand by it with their hands up (T again: back in)
+    U        once they're out: detain them (TenEight.Detain)
+    Y        write them a ticket; they drive on
+    Shift+Y  let them off with a warning; they drive on
+
+Some drivers floor it instead of stopping. Chase them; once the car has stopped, T next to it.
+T while you're in your car calls a stop off.
 
 
 Your uniform
@@ -104,6 +121,7 @@ TenEight.Patrol.asi     your patrol car
 TenEight.IdCheck.asi    ask for ID
 TenEight.Detain.asi     stop, detain, release
 TenEight.Backup.asi     call backup
+TenEight.Traffic.asi    traffic stops
 TenEight.*.toml         the settings and keys of each part
 CHANGELOG.txt           what changed in each version
 VERSION.txt             which version this is
@@ -125,6 +143,8 @@ zrox.log (and mods\*.log) next to the game say what each part did.
 - O copied the wrong person: press O again next to the right one. The saved uniform is in
   mods\teneight-uniform\store.txt; delete that file to start over.
 - "Get out of the car to change": changing into the uniform only works on foot.
+- A pulled-over driver acts oddly (hands up wrong, or not at all): set game_commands = false in
+  TenEight.Traffic.toml. That leaves out the two game commands Z-ROX hasn't checked yet.
 
 Other mod DLLs in <game folder>\mods are linked in along with TenEight, so they keep running.
 

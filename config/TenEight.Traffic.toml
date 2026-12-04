@@ -1,0 +1,24 @@
+# TenEight traffic stops.
+
+[keys]
+# In your car: pull over the car in front of you. During a stop, next to the car: order the
+# driver out, or back in. In your car during a stop: call it off.
+pull_over = "T"
+# Write them a ticket (the stop ends and they drive on).
+ticket = "Y"
+# Let them off with a warning.
+warning = "Shift+Y"
+
+[mod]
+# How far ahead a car can be to pull it over, in metres.
+reach_m = 45
+# How far ahead of where they were they pull over, in metres.
+pull_over_m = 30
+# Chance a driver takes off instead of stopping, in percent.
+run_percent = 10
+# Only while on duty (TenEight.Duty).
+only_on_duty = true
+# Use the game's own commands for the driver's hands up and for keeping them calm during the
+# stop. They come from the GTA VI NativeDB and aren't checked by Z-ROX yet: if a stop behaves
+# oddly, set this to false.
+game_commands = true

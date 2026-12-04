@@ -1,0 +1,104 @@
+//! Game commands Z-ROX doesn't wrap yet, called by their hash.
+//!
+//! The names, hashes and argument layouts come from the GTA VI NativeDB in ScriptHook VI
+//! (https://github.com/modpapi/scripthook-vi, `nativedb/db/1794606036`, licensed CC BY 4.0), for
+//! the Xbox 1.0.2.1 game. Each one used here is a name the NativeDB marks "corroborated" (its
+//! place in the game's code matches the name) with a signature that fits (the right kind of
+//! entity in each slot). None has been checked by Z-ROX itself, so every part that uses them has
+//! a `game_commands` setting to turn them off, and each call is logged the first time.
+//!
+//! The argument slots are the game's: a ped or vehicle handle takes two, an int, float or bool
+//! one. Only commands that take handles and plain values are used (nothing that writes through a
+//! pointer).
+
+#![allow(dead_code)]
+
+use core::sync::atomic::{AtomicU32, Ordering};
+
+use zrox::commands::Args;
+use zrox::{Game, Ped, Vehicle};
+
+/// `TASK_HANDS_UP(Ped ped, int duration, Ped facingPed, int timeToFacePed, int flags)`.
+const TASK_HANDS_UP: u64 = 0x8658_06EF_0D15_4CE6;
+/// `SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(Ped ped, BOOL toggle)`: the ped ignores what goes on
+/// around it (gunfire, sirens) and keeps to what it was told.
+const SET_BLOCKING_OF_NON_TEMPORARY_EVENTS: u64 = 0x9268_240B_6075_56B2;
+/// `TASK_ARREST_PED(Ped ped, Ped target)`: the arrest the game's police do (tackle, cuffs).
+const TASK_ARREST_PED: u64 = 0xE87A_8D4E_0C46_5875;
+/// `CUFF_PED(Ped ped)` / `UNCUFF_PED(Ped ped)` / `IS_PED_CUFFED(Ped ped)`.
+const CUFF_PED: u64 = 0x6918_2E8B_867E_FC85;
+const UNCUFF_PED: u64 = 0x7078_03B0_98BF_90D3;
+const IS_PED_CUFFED: u64 = 0x436E_F97A_8B1A_A64C;
+/// `IS_PED_BEING_ARRESTED(Ped ped)`.
+const IS_PED_BEING_ARRESTED: u64 = 0xBA01_2977_6F5F_60C5;
+
+/// Which commands have been logged already (one bit each).
+static LOGGED: AtomicU32 = AtomicU32::new(0);
+
+/// Calls `hash` with `args`; whether the game has it. `bit` and `name` are for the log.
+fn call(g: &Game<'_>, hash: u64, args: &Args, results: u32, bit: u32, name: &str) -> Option<zrox::commands::Results> {
+    // SAFETY: each caller builds exactly the slots the NativeDB gives for that command (handles
+    // and plain values only).
+    let r = unsafe { g.call_by_hash(hash, args, results) };
+    if LOGGED.fetch_or(1 << bit, Ordering::Relaxed) & (1 << bit) == 0 {
+        zrox::log!("game command {name}: {}", if r.is_some() { "called" } else { "not in this game" });
+    }
+    r
+}
+
+/// Hands up for `ms` (-1: until told otherwise), facing `facing` if given.
+pub fn hands_up(g: &Game<'_>, ped: &Ped<'_>, ms: i32, facing: Option<&Ped<'_>>) -> bool {
+    let (Ok(h), f) = (ped.handle(), facing.and_then(|p| p.handle().ok())) else { return false };
+    let mut a = Args::new();
+    a.handle(h).i32(ms).handle(f.unwrap_or_default()).i32(if f.is_some() { 1000 } else { 0 }).i32(0);
+    call(g, TASK_HANDS_UP, &a, 0, 0, "TASK_HANDS_UP").is_some()
+}
+
+/// Whether `ped` ignores the world around it and keeps to its orders.
+pub fn keep_calm(g: &Game<'_>, ped: &Ped<'_>, on: bool) -> bool {
+    let Ok(h) = ped.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h).bool(on);
+    call(g, SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, &a, 0, 1, "SET_BLOCKING_OF_NON_TEMPORARY_EVENTS").is_some()
+}
+
+/// `cop` arrests `target` the way the game's police do.
+pub fn arrest(g: &Game<'_>, cop: &Ped<'_>, target: &Ped<'_>) -> bool {
+    let (Ok(c), Ok(t)) = (cop.handle(), target.handle()) else { return false };
+    let mut a = Args::new();
+    a.handle(c).handle(t);
+    call(g, TASK_ARREST_PED, &a, 0, 2, "TASK_ARREST_PED").is_some()
+}
+
+/// Puts `ped` in handcuffs, or takes them off.
+pub fn cuff(g: &Game<'_>, ped: &Ped<'_>, on: bool) -> bool {
+    let Ok(h) = ped.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h);
+    if on {
+        call(g, CUFF_PED, &a, 0, 3, "CUFF_PED").is_some()
+    } else {
+        call(g, UNCUFF_PED, &a, 0, 4, "UNCUFF_PED").is_some()
+    }
+}
+
+/// Whether `ped` is in handcuffs (`None`: the game has no such command).
+pub fn is_cuffed(g: &Game<'_>, ped: &Ped<'_>) -> Option<bool> {
+    let h = ped.handle().ok()?;
+    let mut a = Args::new();
+    a.handle(h);
+    call(g, IS_PED_CUFFED, &a, 1, 5, "IS_PED_CUFFED").map(|r| r.bool())
+}
+
+/// Whether someone is arresting `ped` right now (`None`: the game has no such command).
+pub fn is_being_arrested(g: &Game<'_>, ped: &Ped<'_>) -> Option<bool> {
+    let h = ped.handle().ok()?;
+    let mut a = Args::new();
+    a.handle(h);
+    call(g, IS_PED_BEING_ARRESTED, &a, 1, 6, "IS_PED_BEING_ARRESTED").map(|r| r.bool())
+}
+
+/// The driver of `car`, if someone other than the player is driving it.
+pub fn driver_of<'g>(car: &Vehicle<'g>) -> Option<Ped<'g>> {
+    car.driver().ok().flatten().filter(|p| p.is_alive())
+}

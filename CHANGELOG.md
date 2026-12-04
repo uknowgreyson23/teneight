@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.1.1
+
+- **Traffic stops** (`TenEight.Traffic.asi`). In your car, T pulls over the car in front of you:
+  the driver pulls onto the shoulder, stops and turns the engine off, and there's a blip on the
+  car. Walk up: I checks their license as usual, T orders them out (hands up, by the car) or
+  back in, and U detains them once they're out. Y writes a ticket, Shift+Y gives a warning, and
+  they drive on. Every stop has a reason and a fine. About one driver in ten takes off instead
+  (`run_percent`); T next to the car once it's stopped ends the chase. T in your car calls a
+  stop off. Settings in `TenEight.Traffic.toml`.
+- New events for other mods: `teneight.pulled_over`, `teneight.stop_fled`,
+  `teneight.stop_ended`, and an export `teneight-traffic` / `stopped`.
+- The driver's hands up and keeping them calm through the stop use two of the game's own
+  commands that Z-ROX doesn't wrap yet, taken from the GTA VI NativeDB in ScriptHook VI
+  (CC BY 4.0). `game_commands = false` turns them off.
+
 ## v0.1.0
 
 - **TenEight Setup** (`TenEight-Setup-v0.1.0.exe`): a setup wizard with everything inside. It

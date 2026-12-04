@@ -19,6 +19,9 @@ listen in or ask them things. Module names are the crate names below.
 | `teneight.in_car` | teneight-detain | (none) |
 | `teneight.released` | teneight-detain | (none) |
 | `teneight.backup` | teneight-backup | how many officers came |
+| `teneight.pulled_over` | teneight-traffic | what for (`speeding`, ...) |
+| `teneight.stop_fled` | teneight-traffic | (none) |
+| `teneight.stop_ended` | teneight-traffic | `ticket` or `warning`, the fine in dollars (0 for a warning) |
 
 ```rust
 m.on("teneight.id_checked", |g, a| {
@@ -38,6 +41,7 @@ m.on("teneight.id_checked", |g, a| {
 | teneight-uniform | `uniform` | model key (`0x...` text) and items (`hash:variant;...`), nothing if none |
 | teneight-patrol | `car_position` | the patrol car's position, nothing if there's none |
 | teneight-detain | `held` | bool: someone is stopped or detained |
+| teneight-traffic | `stopped` | bool: a traffic stop is going on |
 
 ```rust
 let on = g.call_export("teneight-duty", "on_duty", &Args::new())?.bool(0).unwrap_or(false);
