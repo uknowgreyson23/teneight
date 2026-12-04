@@ -391,9 +391,9 @@ public static class IdCard
     static readonly object[][] VcpdSlots = {
         new object[] { "badge",      46, 284, 16, 280, "regular", 1.0, 0.1, "#5f5f62" },
         new object[] { "sign",       40, 349, 44, 205, "sign" },
-        new object[] { "sign_name", 337, 384, 9,  80, "regular", 1.0, 0.0, "#2e2e30", "right" },
-        new object[] { "name",      509, 326, 17, 335, "regular", 1.0, 0.0, "#2e2e30" },
-        new object[] { "rank",      509, 368, 17, 335, "regular", 1.0, 0.0, "#2e2e30" },
+        new object[] { "sign_name", 337, 384, 9,  80, "regular", 0.93, 0.0, "#2e2e30", "right" },
+        new object[] { "name",      509, 326, 17, 335, "regular", 0.93, 0.0, "#2e2e30" },
+        new object[] { "rank",      509, 368, 17, 335, "regular", 0.93, 0.0, "#2e2e30" },
     };
 
     public static string Vcpd(string from, string outDir)

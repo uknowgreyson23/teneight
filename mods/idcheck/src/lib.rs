@@ -37,7 +37,7 @@ use zrox::textures::{hash, ImageRect, RuntimeTexture};
 use zrox::{Args, Chord, Game, Key, Mod, Result, TaskId};
 
 use card::{Image, Slot, Style};
-use person::{Person, Status};
+use person::Status;
 
 zrox::register!(register);
 
@@ -193,7 +193,7 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
         }
         let kind = if who.out_of_state { Kind::Liberty } else { Kind::Leonida };
         match template(g, cfg, &mut st, kind) {
-            Some(t) => fill(t, cfg, |key| person_value(key, &who)),
+            Some(t) => fill(t, cfg, |key| person::field(&who, key)),
             None => return g.notify("No ID card picture: see TenEight\\README.txt (ids folder)."),
         }
     };
@@ -329,43 +329,6 @@ fn fill(t: &Template, cfg: &Config, value: impl Fn(&str) -> Option<String>) -> I
         card::print(&mut img, slot, &text, ink);
     }
     img
-}
-
-/// What goes in `key` on a license (Leonida and Liberty State keys don't overlap).
-fn person_value(key: &str, p: &Person) -> Option<String> {
-    let sex = if p.male { "M" } else { "F" };
-    Some(match key {
-        "dln" => p.dln.clone(),
-        "surname" => p.last.to_string(),
-        "forename" => p.first.to_string(),
-        "address1" => format!("{},", p.town),
-        "address2" => "LEONIDA".to_string(),
-        "dob" => person::date(&p.born),
-        "exp" => person::date(&p.expires),
-        "iss" => person::date(&p.issued),
-        "rest" => p.restriction.to_string(),
-        "end" => "NONE".to_string(),
-        "sex" => sex.to_string(),
-        "hgt" => person::height(p.height_in),
-        "dd" => p.dd.clone(),
-        "class" => "D".to_string(),
-        "sign" => person::signature(p),
-        "lib_class" => "CLASS: D".to_string(),
-        "lib_name" => format!("{} {}", p.first, p.last),
-        "lib_street" => p.street.clone(),
-        "lib_city" => p.postcode.clone(),
-        "lib_dob" => format!("DOB: {}", person::liberty_date(&p.born, false)),
-        "lib_sex" => format!("SEX: {sex}"),
-        "lib_eyes" => format!("EYES:{}", p.eyes),
-        "lib_hgt" => format!("HT: {}", person::height(p.height_in)),
-        "lib_wgt" => format!("WT:   {}", p.weight),
-        "lib_issued" => format!(
-            "ISSUE: {}  EXPIRES: {}",
-            person::liberty_date(&p.issued, true),
-            person::liberty_date(&p.expires, true)
-        ),
-        _ => return None,
-    })
 }
 
 /// Puts `card` (and the record panel under it) up on the right of the screen.

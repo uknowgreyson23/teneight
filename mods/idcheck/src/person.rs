@@ -4,7 +4,7 @@
 //! `6'-3"`, DD `B4600437780013`, address as town and state on two lines.
 
 use alloc::format;
-use alloc::string::String;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use zrox::Date;
@@ -232,4 +232,41 @@ pub fn signature(p: &Person) -> String {
     } else {
         format!("{} {last}", p.first.chars().next().unwrap_or('X'))
     }
+}
+
+/// What goes in `key` on a license (Leonida and Liberty State layouts both: their keys differ).
+pub fn field(p: &Person, key: &str) -> Option<String> {
+    let sex = if p.male { "M" } else { "F" };
+    Some(match key {
+        "dln" => p.dln.clone(),
+        "surname" => p.last.to_string(),
+        "forename" => p.first.to_string(),
+        "address1" => format!("{},", p.town),
+        "address2" => "LEONIDA".to_string(),
+        "dob" => date(&p.born),
+        "exp" => date(&p.expires),
+        "iss" => date(&p.issued),
+        "rest" => p.restriction.to_string(),
+        "end" => "NONE".to_string(),
+        "sex" => sex.to_string(),
+        "hgt" => height(p.height_in),
+        "dd" => p.dd.clone(),
+        "class" => "D".to_string(),
+        "sign" => signature(p),
+        "lib_class" => "CLASS: D".to_string(),
+        "lib_name" => format!("{} {}", p.first, p.last),
+        "lib_street" => p.street.clone(),
+        "lib_city" => p.postcode.clone(),
+        "lib_dob" => format!("DOB: {}", liberty_date(&p.born, false)),
+        "lib_sex" => format!("SEX: {sex}"),
+        "lib_eyes" => format!("EYES:{}", p.eyes),
+        "lib_hgt" => format!("HT: {}", height(p.height_in)),
+        "lib_wgt" => format!("WT:   {}", p.weight),
+        "lib_issued" => format!(
+            "ISSUE: {}  EXPIRES: {}",
+            liberty_date(&p.issued, true),
+            liberty_date(&p.expires, true)
+        ),
+        _ => return None,
+    })
 }

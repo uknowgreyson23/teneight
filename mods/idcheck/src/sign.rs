@@ -1,21 +1,102 @@
 //! Handwritten signatures.
 //!
-//! Nobody signs in a font, so a signature is written with a pen: the name becomes a line of
-//! cursive strokes (a big first letter per word, loops for the tall and hanging letters, humps for
-//! the rest, trailing off into a scribble the way most people's do), slanted, on a wandering
-//! baseline, often with a stroke underneath. The pen is thicker on the down strokes and thin where
-//! it touches down and lifts off. The same name always signs the same way.
+//! Nobody signs in a font, so a signature is written with a pen. Each letter of the name is a
+//! cursive pen path (below: a big capital to start each word, joined-up small letters after it),
+//! the letters are run together into one stroke per word and smoothed into curves, and then the
+//! hand comes in: the slant, how wide and how big the capitals are, a wobble, a baseline that
+//! drifts, the end of a long name trailing off, maybe a line underneath. The pen is heavier on
+//! the down strokes and thin where it lands and lifts. The same name always signs the same way.
 
 use alloc::vec::Vec;
 
 use crate::card::{ink, Image, Slot};
-use crate::math::{ceil, clamp01, cos, floor, sin, sqrt, PI};
+use crate::math::{ceil, clamp01, floor, sin, sqrt, PI};
 
-/// One pen stroke, in pen units: x to the right, y up, x-height 1.
+/// One pen stroke, in pen units: x to the right, y up, baseline 0, x-height 1.
 type Stroke = Vec<(f32, f32)>;
 
-/// Samples per loop or hump.
-const N: usize = 18;
+/// A letter: the path joined to the letters either side, strokes made with the pen lifted (dots,
+/// crossings), and how far the pen moves on.
+struct Glyph {
+    path: &'static [(f32, f32)],
+    lifted: &'static [&'static [(f32, f32)]],
+    adv: f32,
+}
+
+const fn g(path: &'static [(f32, f32)], adv: f32) -> Glyph {
+    Glyph { path, lifted: &[], adv }
+}
+
+const fn gl(path: &'static [(f32, f32)], lifted: &'static [&'static [(f32, f32)]], adv: f32) -> Glyph {
+    Glyph { path, lifted, adv }
+}
+
+// Small letters. Ascenders reach about 2.1, descenders -1.05. Most end on the baseline going up,
+// ready for the next; b, o, v and w end up at the x-height, as they do in school cursive.
+const A_BOWL: [(f32, f32); 6] = [(0.55, 0.95), (0.3, 1.0), (0.06, 0.7), (0.06, 0.28), (0.25, 0.02), (0.5, 0.22)];
+#[rustfmt::skip]
+const LOWER: [Glyph; 26] = [
+    g(&[A_BOWL[0], A_BOWL[1], A_BOWL[2], A_BOWL[3], A_BOWL[4], A_BOWL[5], (0.62, 0.92), (0.6, 0.35), (0.7, 0.03), (0.9, 0.22)], 0.9),
+    g(&[(0.1, 0.4), (0.4, 1.5), (0.45, 2.1), (0.28, 2.15), (0.15, 1.6), (0.12, 0.5), (0.2, 0.05), (0.45, 0.1), (0.6, 0.55), (0.45, 0.9), (0.35, 0.72), (0.6, 0.78), (0.82, 0.82)], 0.82),
+    g(&[(0.38, 0.78), (0.62, 0.95), (0.5, 1.0), (0.2, 0.85), (0.05, 0.4), (0.25, 0.02), (0.52, 0.05), (0.75, 0.22)], 0.75),
+    g(&[A_BOWL[0], A_BOWL[1], A_BOWL[2], A_BOWL[3], A_BOWL[4], A_BOWL[5], (0.66, 1.0), (0.74, 2.1), (0.67, 1.0), (0.68, 0.15), (0.78, 0.0), (0.95, 0.2)], 0.95),
+    g(&[(0.08, 0.3), (0.45, 0.58), (0.55, 0.85), (0.38, 0.98), (0.14, 0.62), (0.15, 0.15), (0.4, 0.0), (0.7, 0.2)], 0.7),
+    g(&[(0.08, 0.3), (0.38, 1.3), (0.55, 2.0), (0.45, 2.2), (0.3, 1.8), (0.25, 0.5), (0.2, -0.5), (0.13, -1.0), (0.05, -0.75), (0.22, -0.2), (0.45, 0.1), (0.65, 0.25)], 0.65),
+    g(&[A_BOWL[0], A_BOWL[1], A_BOWL[2], A_BOWL[3], A_BOWL[4], A_BOWL[5], (0.62, 0.92), (0.58, 0.0), (0.46, -0.82), (0.25, -1.05), (0.1, -0.85), (0.3, -0.4), (0.6, -0.05), (0.85, 0.2)], 0.85),
+    g(&[(0.08, 0.3), (0.38, 1.4), (0.45, 2.1), (0.3, 2.2), (0.15, 1.8), (0.1, 0.0), (0.2, 0.68), (0.4, 0.95), (0.55, 0.8), (0.57, 0.2), (0.65, 0.0), (0.85, 0.2)], 0.85),
+    gl(&[(0.12, 0.55), (0.25, 0.95), (0.2, 0.3), (0.28, 0.02), (0.5, 0.2)], &[&[(0.31, 1.5), (0.35, 1.53)]], 0.5),
+    gl(&[(0.12, 0.55), (0.3, 0.95), (0.28, 0.0), (0.2, -0.8), (0.05, -1.05), (-0.05, -0.85), (0.15, -0.4), (0.45, -0.05), (0.6, 0.2)], &[&[(0.36, 1.5), (0.4, 1.53)]], 0.6),
+    g(&[(0.08, 0.3), (0.38, 1.4), (0.45, 2.1), (0.3, 2.2), (0.15, 1.8), (0.1, 0.0), (0.2, 0.6), (0.45, 0.95), (0.55, 0.75), (0.25, 0.5), (0.45, 0.3), (0.6, 0.02), (0.8, 0.2)], 0.8),
+    g(&[(0.08, 0.3), (0.38, 1.4), (0.45, 2.1), (0.3, 2.2), (0.15, 1.8), (0.15, 0.4), (0.25, 0.02), (0.5, 0.2)], 0.5),
+    g(&[(0.04, 0.55), (0.15, 0.95), (0.12, 0.0), (0.2, 0.7), (0.35, 0.95), (0.45, 0.7), (0.45, 0.0), (0.55, 0.7), (0.7, 0.95), (0.8, 0.7), (0.8, 0.15), (0.88, 0.0), (1.05, 0.2)], 1.05),
+    g(&[(0.04, 0.55), (0.15, 0.95), (0.12, 0.0), (0.2, 0.7), (0.38, 0.95), (0.5, 0.7), (0.5, 0.15), (0.58, 0.0), (0.75, 0.2)], 0.75),
+    g(&[(0.45, 0.95), (0.2, 0.9), (0.05, 0.5), (0.15, 0.05), (0.4, 0.05), (0.55, 0.5), (0.45, 0.95), (0.6, 0.8), (0.8, 0.85)], 0.8),
+    g(&[(0.04, 0.5), (0.2, 0.95), (0.18, 0.0), (0.15, -1.05), (0.17, -0.2), (0.22, 0.6), (0.45, 0.95), (0.62, 0.6), (0.5, 0.1), (0.25, 0.05), (0.5, 0.0), (0.75, 0.2)], 0.75),
+    g(&[A_BOWL[0], A_BOWL[1], A_BOWL[2], A_BOWL[3], A_BOWL[4], A_BOWL[5], (0.62, 0.92), (0.58, 0.0), (0.55, -1.05), (0.65, -0.6), (0.7, -0.1), (0.9, 0.2)], 0.9),
+    g(&[(0.04, 0.5), (0.2, 1.0), (0.33, 0.88), (0.42, 0.95), (0.38, 0.4), (0.45, 0.02), (0.65, 0.2)], 0.65),
+    g(&[(0.08, 0.4), (0.3, 1.0), (0.42, 0.6), (0.45, 0.25), (0.3, 0.0), (0.1, 0.1), (0.4, 0.05), (0.65, 0.2)], 0.65),
+    gl(&[(0.08, 0.3), (0.3, 1.0), (0.38, 1.7), (0.3, 1.0), (0.25, 0.3), (0.35, 0.02), (0.6, 0.2)], &[&[(0.08, 1.02), (0.62, 1.12)]], 0.6),
+    g(&[(0.04, 0.5), (0.15, 0.95), (0.12, 0.25), (0.25, 0.0), (0.45, 0.25), (0.55, 0.95), (0.5, 0.2), (0.6, 0.0), (0.8, 0.2)], 0.8),
+    g(&[(0.04, 0.5), (0.15, 0.95), (0.25, 0.4), (0.35, 0.0), (0.5, 0.6), (0.6, 0.95), (0.55, 0.8), (0.8, 0.85)], 0.8),
+    g(&[(0.04, 0.5), (0.15, 0.95), (0.15, 0.25), (0.27, 0.0), (0.42, 0.4), (0.5, 0.9), (0.52, 0.2), (0.65, 0.0), (0.8, 0.6), (0.85, 0.95), (0.8, 0.8), (1.05, 0.85)], 1.05),
+    gl(&[(0.04, 0.6), (0.2, 0.95), (0.35, 0.5), (0.5, 0.05), (0.7, 0.2)], &[&[(0.55, 0.95), (0.15, 0.05)]], 0.7),
+    g(&[(0.04, 0.5), (0.15, 0.95), (0.12, 0.25), (0.25, 0.0), (0.45, 0.25), (0.55, 0.95), (0.5, 0.0), (0.4, -0.85), (0.22, -1.05), (0.08, -0.85), (0.3, -0.4), (0.6, -0.05), (0.85, 0.2)], 0.85),
+    g(&[(0.05, 0.8), (0.3, 1.0), (0.55, 0.9), (0.15, 0.05), (0.35, 0.15), (0.5, -0.3), (0.35, -0.9), (0.2, -0.7), (0.45, -0.1), (0.7, 0.2)], 0.7),
+];
+
+// Capitals, about 2.4 tall.
+#[rustfmt::skip]
+const UPPER: [Glyph; 26] = [
+    gl(&[(0.0, 0.0), (0.45, 1.3), (0.8, 2.4), (0.92, 1.2), (1.0, 0.1), (1.2, 0.2)], &[&[(0.3, 0.85), (1.2, 1.1)]], 1.2),
+    g(&[(0.3, 2.2), (0.25, 1.2), (0.2, 0.0), (0.25, 1.5), (0.6, 2.4), (1.0, 2.1), (0.8, 1.4), (0.4, 1.25), (1.0, 1.0), (1.05, 0.4), (0.6, 0.02), (0.2, 0.15), (0.6, 0.1), (1.2, 0.2)], 1.2),
+    g(&[(1.1, 2.0), (0.9, 2.4), (0.45, 2.2), (0.1, 1.4), (0.1, 0.5), (0.4, 0.0), (0.85, 0.1), (1.1, 0.3)], 1.1),
+    g(&[(0.35, 2.3), (0.3, 1.2), (0.25, 0.05), (0.05, 0.1), (0.3, 0.0), (0.9, 0.3), (1.2, 1.2), (0.9, 2.2), (0.4, 2.4), (0.05, 2.1), (0.5, 1.9), (1.3, 1.8)], 1.3),
+    g(&[(1.0, 2.2), (0.6, 2.4), (0.3, 2.1), (0.55, 1.4), (0.75, 1.35), (0.2, 1.2), (0.05, 0.5), (0.35, 0.0), (0.8, 0.05), (1.1, 0.3)], 1.1),
+    gl(&[(0.75, 2.35), (0.55, 1.2), (0.35, 0.1), (0.1, 0.0), (0.05, 0.3), (0.6, 0.3), (1.0, 0.25)], &[&[(0.05, 2.15), (0.5, 2.4), (1.35, 2.35)], &[(0.3, 1.2), (0.95, 1.3)]], 1.0),
+    g(&[(1.1, 2.0), (0.85, 2.4), (0.4, 2.2), (0.1, 1.4), (0.15, 0.4), (0.5, 0.0), (0.95, 0.3), (1.05, 1.0), (0.95, 0.0), (0.85, -0.9), (0.6, -1.0), (0.7, -0.4), (1.1, 0.0), (1.3, 0.2)], 1.3),
+    g(&[(0.15, 2.2), (0.2, 1.0), (0.1, 0.0), (0.3, 1.0), (0.7, 1.25), (1.0, 1.2), (1.1, 2.4), (0.95, 1.0), (0.95, 0.1), (1.2, 0.2)], 1.2),
+    g(&[(0.9, 2.2), (0.6, 2.4), (0.45, 1.6), (0.35, 0.4), (0.15, 0.0), (0.0, 0.3), (0.4, 0.3), (0.8, 0.2)], 0.8),
+    g(&[(0.4, 2.0), (0.8, 2.4), (0.7, 1.2), (0.55, -0.4), (0.3, -1.0), (0.05, -0.8), (0.2, -0.2), (0.7, 0.1), (1.0, 0.2)], 1.0),
+    g(&[(0.25, 2.3), (0.2, 1.1), (0.1, 0.0), (0.25, 0.9), (1.0, 2.3), (0.55, 1.4), (0.3, 1.0), (0.6, 0.9), (0.85, 0.15), (1.05, 0.05), (1.25, 0.2)], 1.25),
+    g(&[(0.7, 2.0), (0.9, 2.4), (0.6, 2.3), (0.4, 1.3), (0.25, 0.3), (0.05, 0.0), (0.25, -0.1), (0.6, 0.05), (1.0, 0.0), (1.2, 0.2)], 1.2),
+    g(&[(0.0, 0.0), (0.15, 1.5), (0.3, 2.3), (0.45, 1.2), (0.55, 0.1), (0.7, 1.3), (0.95, 2.3), (1.05, 1.2), (1.05, 0.2), (1.15, 0.0), (1.35, 0.2)], 1.35),
+    g(&[(0.0, 0.0), (0.2, 1.5), (0.35, 2.3), (0.55, 1.1), (0.8, 0.0), (0.95, 1.2), (1.1, 2.4), (1.1, 1.6), (1.3, 1.9)], 1.3),
+    g(&[(0.7, 2.3), (0.3, 2.1), (0.05, 1.2), (0.25, 0.1), (0.7, 0.05), (1.0, 1.0), (0.85, 2.1), (0.55, 2.4), (0.4, 2.0), (0.9, 1.9), (1.2, 2.0)], 1.2),
+    g(&[(0.25, 2.2), (0.2, 1.1), (0.1, 0.0), (0.2, 1.2), (0.5, 2.3), (1.0, 2.2), (1.05, 1.6), (0.6, 1.2), (0.25, 1.25), (0.9, 1.2), (1.2, 1.25)], 1.2),
+    g(&[(0.7, 2.3), (0.3, 2.1), (0.05, 1.2), (0.25, 0.1), (0.7, 0.05), (1.0, 1.0), (0.85, 2.1), (0.55, 2.4), (0.4, 2.0), (0.5, 0.6), (0.7, 0.15), (1.2, 0.0), (1.3, 0.2)], 1.3),
+    g(&[(0.25, 2.2), (0.2, 1.1), (0.1, 0.0), (0.2, 1.2), (0.5, 2.3), (1.0, 2.2), (1.05, 1.6), (0.6, 1.2), (0.35, 1.25), (0.7, 0.9), (0.95, 0.1), (1.25, 0.2)], 1.25),
+    g(&[(0.0, 0.2), (0.5, 1.2), (1.0, 2.2), (0.8, 2.4), (0.45, 2.1), (0.6, 1.4), (0.9, 0.8), (0.75, 0.1), (0.3, 0.0), (0.15, 0.25), (0.6, 0.15), (1.1, 0.2)], 1.1),
+    gl(&[(0.75, 2.3), (0.55, 1.2), (0.4, 0.2), (0.15, 0.0), (0.05, 0.3), (0.5, 0.25), (0.9, 0.2)], &[&[(0.0, 2.0), (0.4, 2.35), (1.3, 2.3)]], 0.9),
+    g(&[(0.05, 2.0), (0.2, 2.3), (0.15, 1.0), (0.3, 0.05), (0.7, 0.1), (0.95, 1.2), (1.05, 2.3), (0.95, 0.8), (1.0, 0.0), (1.25, 0.2)], 1.25),
+    g(&[(0.0, 2.1), (0.2, 2.4), (0.4, 1.2), (0.55, 0.0), (0.8, 1.2), (1.15, 2.4), (1.0, 2.1), (1.3, 2.1)], 1.3),
+    g(&[(0.0, 2.1), (0.15, 2.4), (0.3, 1.0), (0.4, 0.0), (0.6, 1.2), (0.7, 1.8), (0.85, 0.6), (0.95, 0.0), (1.2, 1.4), (1.45, 2.4), (1.3, 2.1), (1.6, 2.1)], 1.6),
+    gl(&[(0.0, 2.2), (0.3, 2.3), (0.6, 1.2), (0.9, 0.1), (1.2, 0.2)], &[&[(1.1, 2.3), (0.6, 1.2), (0.1, 0.0)]], 1.2),
+    g(&[(0.0, 2.0), (0.2, 2.3), (0.2, 1.4), (0.45, 1.0), (0.8, 1.4), (1.0, 2.3), (0.85, 0.5), (0.6, -0.6), (0.35, -1.0), (0.25, -0.6), (0.7, -0.1), (1.1, 0.2)], 1.1),
+    g(&[(0.1, 2.1), (0.5, 2.4), (1.1, 2.3), (0.6, 1.3), (0.1, 0.1), (0.6, 0.3), (1.0, 0.0), (1.25, 0.2)], 1.25),
+];
+
+/// Curve points between two path points.
+const STEPS: usize = 8;
 
 struct Rng(u64);
 
@@ -48,209 +129,139 @@ pub fn draw(img: &mut Image, s: &Slot, name: &str, rgb: [u8; 3]) {
     render(img, s, &strokes, rgb);
 }
 
+/// The hand: how this person writes.
+struct Hand {
+    /// How far letters lean (x per unit of height).
+    slant: f32,
+    /// How wide the small letters are.
+    wide: f32,
+    /// How big the capitals are next to the small letters.
+    cap: f32,
+    /// How much each point strays.
+    wobble: f32,
+    /// Whether long words trail off after the first few letters, and after how many.
+    trails: bool,
+    legible: usize,
+    /// Dots the i's and crosses the t's.
+    dots: bool,
+}
+
 fn write(name: &str, r: &mut Rng) -> Vec<Stroke> {
-    let slant = r.f(0.2, 0.48);
-    let slope = r.f(-0.04, 0.07);
+    let hand = Hand {
+        slant: r.f(0.12, 0.42),
+        wide: r.f(0.85, 1.3),
+        cap: r.f(1.0, 1.35),
+        wobble: r.f(0.025, 0.06),
+        trails: r.chance(50),
+        legible: 2 + (r.next() % 4) as usize,
+        dots: r.chance(60),
+    };
+    let slope = r.f(-0.04, 0.06);
     let phase = r.f(0.0, 2.0 * PI);
-    let legible = 3 + (r.next() % 4) as usize;
+
     let mut strokes: Vec<Stroke> = Vec::new();
-    let mut dots: Vec<(f32, f32)> = Vec::new();
+    let mut lifted: Vec<Stroke> = Vec::new();
     let mut x = 0.0f32;
     let words: Vec<&str> = name.split_whitespace().collect();
     for (wi, word) in words.iter().enumerate() {
-        let mut st: Stroke = Vec::new();
-        st.push((x - 0.2, -0.1));
         let letters: Vec<char> = word.chars().filter(|c| c.is_ascii_alphabetic()).collect();
+        let n = letters.len();
+        let mut path: Vec<(f32, f32)> = Vec::new();
         for (i, &c) in letters.iter().enumerate() {
-            let adv = if i == 0 {
-                capital(&mut st, x, c.to_ascii_uppercase(), r)
-            } else if i > legible && letters.len() > legible + 1 {
-                // Trailing off: smaller and flatter humps.
-                let fade = 1.0 - (i - legible) as f32 / (letters.len() - legible + 1) as f32;
-                let adv = r.f(0.35, 0.5);
-                hump(&mut st, x, adv, (0.35 + 0.5 * fade) * r.f(0.8, 1.2), r.f(0.0, 0.12));
-                adv
+            let upper = i == 0;
+            let glyph = if upper {
+                &UPPER[(c.to_ascii_uppercase() as u8 - b'A') as usize]
             } else {
-                lower(&mut st, &mut dots, x, c.to_ascii_lowercase(), r)
+                &LOWER[(c.to_ascii_lowercase() as u8 - b'a') as usize]
             };
-            x += adv;
+            // Past the legible part of a long word the letters shrink and flatten into a line.
+            let fade = if hand.trails && !upper && n > hand.legible + 2 && i > hand.legible {
+                1.0 - 0.6 * (i - hand.legible) as f32 / (n - hand.legible) as f32
+            } else {
+                1.0
+            };
+            let (sx, sy) = if upper { (hand.cap * r.f(0.9, 1.1), hand.cap) } else { (hand.wide * (0.6 + 0.4 * fade), fade * r.f(0.9, 1.1)) };
+            let w = hand.wobble * if fade < 1.0 { 1.6 } else { 1.0 };
+            for &(px, py) in glyph.path {
+                path.push((x + px * sx + r.f(-w, w), py * sy + r.f(-w, w)));
+            }
+            if (upper || (hand.dots && fade > 0.8)) && !glyph.lifted.is_empty() {
+                for st in glyph.lifted {
+                    let (jx, jy) = (r.f(-0.08, 0.12), r.f(-0.05, 0.1));
+                    lifted.push(st.iter().map(|&(px, py)| (x + px * sx + jx, py * sy + jy)).collect());
+                }
+            }
+            x += glyph.adv * sx + r.f(-0.02, 0.06);
+        }
+        if path.is_empty() {
+            continue;
         }
         // Lift off a little past the last letter.
-        let (lx, ly) = *st.last().unwrap_or(&(x, 0.0));
-        st.push((lx + 0.25, ly + 0.15));
-        strokes.push(st);
+        let (lx, ly) = path[path.len() - 1];
+        path.push((lx + 0.3, ly + 0.12));
+        strokes.push(curve(&path));
         if wi + 1 < words.len() {
-            x += r.f(0.45, 0.8);
+            x += r.f(0.45, 0.9);
         }
     }
     let end = x;
     let start = -0.2;
     match r.next() % 10 {
         // A line underneath, sagging a little.
-        0..=3 => {
-            let (y0, y1, sag) = (r.f(-0.7, -0.45), r.f(-0.5, -0.2), r.f(0.05, 0.25));
+        0..=2 => {
+            let (y0, y1, sag) = (r.f(-0.55, -0.3), r.f(-0.4, -0.1), r.f(0.05, 0.2));
             let mut st = Stroke::new();
-            for i in 0..=N * 2 {
-                let t = i as f32 / (N * 2) as f32;
-                st.push((start - 0.2 + (end + 0.6 - start) * t, y0 + (y1 - y0) * t - sag * sin(PI * t)));
+            for i in 0..=40 {
+                let t = i as f32 / 40.0;
+                st.push((start + (end + 0.4 - start) * t, y0 + (y1 - y0) * t - sag * sin(PI * t)));
             }
             strokes.push(st);
         }
         // The last stroke swings back under the name.
-        4..=6 => {
+        3..=4 => {
             if let Some(last) = strokes.last_mut() {
                 let p0 = *last.last().unwrap_or(&(end, 0.0));
-                let p1 = (p0.0 + r.f(0.8, 1.4), p0.1 - r.f(0.6, 1.0));
-                let p2 = (start + (end - start) * 0.4, r.f(-1.5, -1.0));
-                let p3 = (start - r.f(0.0, 0.4), r.f(-0.8, -0.5));
-                for i in 1..=N * 2 {
-                    last.push(bezier(p0, p1, p2, p3, i as f32 / (N * 2) as f32));
+                let p1 = (p0.0 + r.f(0.6, 1.1), p0.1 - r.f(0.4, 0.8));
+                let p2 = (start + (end - start) * 0.5, r.f(-1.3, -0.9));
+                let p3 = (start + (end - start) * r.f(0.05, 0.25), r.f(-0.7, -0.4));
+                for i in 1..=40 {
+                    last.push(bezier(p0, p1, p2, p3, i as f32 / 40.0));
                 }
             }
         }
         _ => {}
     }
-    // Not everyone dots their i's.
-    if r.chance(55) {
-        for d in dots {
-            strokes.push(alloc::vec![d, (d.0 + 0.06, d.1 + 0.02)]);
-        }
-    }
+    strokes.extend(lifted);
     // Slant, baseline slope and a slow wander.
     for st in &mut strokes {
         for p in st.iter_mut() {
-            let y = p.1 + slope * p.0 + 0.08 * sin(p.0 * 1.1 + phase);
-            *p = (p.0 + slant * y, y);
+            let y = p.1 + slope * p.0 + 0.06 * sin(p.0 * 0.9 + phase);
+            *p = (p.0 + hand.slant * y, y);
         }
     }
     strokes
 }
 
-/// The first letter of a word, big; returns how far the pen moved on.
-fn capital(st: &mut Stroke, x: f32, c: char, r: &mut Rng) -> f32 {
-    let h = r.f(2.1, 2.7);
-    let kind = if r.chance(20) { 'a' } else {
-        match c {
-            'M' | 'N' | 'W' | 'V' | 'A' | 'H' | 'K' | 'Y' | 'X' => 'p',
-            'O' | 'C' | 'G' | 'Q' | 'S' | 'E' | 'U' => 'o',
-            'B' | 'D' | 'P' | 'R' | 'F' | 'T' | 'I' | 'J' | 'L' => 's',
-            _ => 'a',
-        }
-    };
-    match kind {
-        // Peaks: up, down, up, down.
-        'p' => {
-            let w = r.f(0.9, 1.3);
-            let pts = [(0.0, 0.0), (0.22, h), (0.45, 0.05), (0.7, h * r.f(0.75, 0.95)), (0.95, 0.1)];
-            for k in 1..pts.len() {
-                let (a, b) = (pts[k - 1], pts[k]);
-                for i in 1..=N / 2 {
-                    let t = i as f32 / (N / 2) as f32;
-                    // Eased, so the turns round off.
-                    let e = t * t * (3.0 - 2.0 * t);
-                    st.push((x + (a.0 + (b.0 - a.0) * t) * w, a.1 + (b.1 - a.1) * e));
-                }
-            }
-            w * 0.95 + 0.1
-        }
-        // An oval, round once and a bit, then out along the baseline.
-        'o' => {
-            let (rx, ry) = (r.f(0.45, 0.65), h * 0.5);
-            let (cx, cy) = (x + rx, ry);
-            let turns = r.f(1.05, 1.3);
-            for i in 0..=N * 2 {
-                let a = PI * 0.3 + 2.0 * PI * turns * i as f32 / (N * 2) as f32;
-                st.push((cx + rx * cos(a), cy + ry * sin(a)));
-            }
-            st.push((cx + rx * 0.9, 0.05));
-            rx * 2.0 + 0.15
-        }
-        // A stem and a bowl, kicking out at the foot.
-        's' => {
-            for i in 1..=N / 2 {
-                let t = i as f32 / (N / 2) as f32;
-                st.push((x + 0.12 * t, h * t));
-            }
-            let (bx, by, br) = (x + 0.12, h * 0.72, h * 0.27);
-            for i in 0..=N {
-                let a = PI * 0.5 - PI * 1.1 * i as f32 / N as f32;
-                st.push((bx + br * 1.2 * cos(a).max(-0.1) + br * 0.1, by + br * sin(a)));
-            }
-            st.push((x + 0.6, h * 0.25));
-            st.push((x + 0.9, 0.0));
-            0.95
-        }
-        // A tall loop.
-        _ => {
-            let adv = r.f(0.7, 1.0);
-            loop_up(st, x, adv, h, r.f(0.3, 0.5));
-            adv
+/// A smooth curve through the path's points (Catmull-Rom).
+fn curve(pts: &[(f32, f32)]) -> Stroke {
+    let n = pts.len();
+    if n < 3 {
+        return pts.to_vec();
+    }
+    let mut out = Vec::with_capacity(n * STEPS + 1);
+    for i in 0..n - 1 {
+        let (p0, p1, p2, p3) = (pts[i.saturating_sub(1)], pts[i], pts[i + 1], pts[(i + 2).min(n - 1)]);
+        for k in 0..STEPS {
+            let t = k as f32 / STEPS as f32;
+            let (t2, t3) = (t * t, t * t * t);
+            let f = |a: f32, b: f32, c: f32, d: f32| {
+                0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2 + (3.0 * b - a - 3.0 * c + d) * t3)
+            };
+            out.push((f(p0.0, p1.0, p2.0, p3.0), f(p0.1, p1.1, p2.1, p3.1)));
         }
     }
-}
-
-/// A small letter; returns how far the pen moved on.
-fn lower(st: &mut Stroke, dots: &mut Vec<(f32, f32)>, x: f32, c: char, r: &mut Rng) -> f32 {
-    let k = r.f(0.85, 1.15);
-    match c {
-        'b' | 'd' | 'f' | 'h' | 'k' | 'l' | 't' => {
-            let adv = r.f(0.5, 0.65);
-            let h = if c == 't' { r.f(1.5, 1.8) } else { r.f(1.8, 2.2) };
-            loop_up(st, x, adv, h, if c == 't' { 0.0 } else { r.f(0.22, 0.32) });
-            adv
-        }
-        'g' | 'j' | 'p' | 'q' | 'y' | 'z' => {
-            hump(st, x, 0.32, k, 0.14);
-            let adv = r.f(0.28, 0.38);
-            loop_down(st, x + 0.32, adv, r.f(0.9, 1.25), r.f(0.18, 0.28));
-            if c == 'j' {
-                dots.push((x + 0.35, 1.6));
-            }
-            0.32 + adv
-        }
-        'm' | 'w' => {
-            for i in 0..3 {
-                hump(st, x + i as f32 * 0.36, 0.36, k * if c == 'w' { 0.85 } else { 1.0 }, 0.0);
-            }
-            1.08
-        }
-        'n' | 'u' | 'v' => {
-            for i in 0..2 {
-                hump(st, x + i as f32 * 0.36, 0.36, k * if c == 'n' { 1.0 } else { 0.85 }, 0.0);
-            }
-            0.72
-        }
-        'i' => {
-            hump(st, x, 0.3, k * 0.95, 0.0);
-            dots.push((x + 0.3, 1.65));
-            0.3
-        }
-        _ => {
-            let adv = r.f(0.45, 0.6);
-            hump(st, x, adv, k, r.f(0.1, 0.22));
-            adv
-        }
-    }
-}
-
-/// Up and over: a hump of height `h`, `adv` wide, that loops back on itself by `r`.
-fn hump(st: &mut Stroke, x: f32, adv: f32, h: f32, r: f32) {
-    loop_up(st, x, adv, h, r);
-}
-
-fn loop_up(st: &mut Stroke, x: f32, adv: f32, h: f32, r: f32) {
-    for i in 1..=N {
-        let t = i as f32 / N as f32;
-        st.push((x + adv * t - r * sin(2.0 * PI * t), h * (1.0 - cos(2.0 * PI * t)) * 0.5));
-    }
-}
-
-/// Down below the line and back up: the tail of a g or a y.
-fn loop_down(st: &mut Stroke, x: f32, adv: f32, d: f32, r: f32) {
-    for i in 1..=N {
-        let t = i as f32 / N as f32;
-        st.push((x + adv * t + r * sin(2.0 * PI * t), -d * (1.0 - cos(2.0 * PI * t)) * 0.5));
-    }
+    out.push(pts[n - 1]);
+    out
 }
 
 fn bezier(a: (f32, f32), b: (f32, f32), c: (f32, f32), d: (f32, f32), t: f32) -> (f32, f32) {
@@ -277,7 +288,8 @@ fn render(img: &mut Image, s: &Slot, strokes: &[Stroke], rgb: [u8; 3]) {
     let cy = (y0 + y1) * 0.5;
     let to_px = |p: &(f32, f32)| (left + (p.0 - x0) * scale, mid - (p.1 - cy) * scale);
 
-    let pen = (s.h * 0.055).clamp(1.1, 3.4);
+    // A fine pen: about a tenth of the x-height, never under a pixel and a half.
+    let pen = (scale * 0.11).clamp(1.4, 3.2);
     // Coverage over the box (and a margin), kept at its highest so crossings don't get darker.
     let (bx, by) = (floor(s.x) as i32 - 6, floor(s.y) as i32 - 6);
     let (bw, bh) = (ceil(s.w) as i32 + 12, ceil(s.h) as i32 + 12);
@@ -294,8 +306,8 @@ fn render(img: &mut Image, s: &Slot, strokes: &[Stroke], rgb: [u8; 3]) {
             }
             // Heavier going down the page, light going up; thin where the pen lands and lifts.
             let down = if len > 0.0 { clamp01(dy / len * 1.2 + 0.3) } else { 0.5 };
-            let ends = clamp01((k.min(n - k) as f32) / 5.0);
-            let rad = pen * 0.5 * (0.6 + 0.4 * down) * (0.45 + 0.55 * ends);
+            let ends = clamp01((k.min(n - k) as f32) / 6.0);
+            let rad = pen * 0.5 * (0.55 + 0.45 * down) * (0.5 + 0.5 * ends);
             let steps = (ceil(len / 0.35) as i32).max(1);
             for i in 0..=steps {
                 let t = i as f32 / steps as f32;
@@ -313,6 +325,7 @@ fn render(img: &mut Image, s: &Slot, strokes: &[Stroke], rgb: [u8; 3]) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn stamp(cov: &mut [f32], bx: i32, by: i32, bw: i32, bh: i32, cx: f32, cy: f32, rad: f32) {
     let (xa, xb) = (floor(cx - rad - 1.0) as i32, ceil(cx + rad + 1.0) as i32);
     let (ya, yb) = (floor(cy - rad - 1.0) as i32, ceil(cy + rad + 1.0) as i32);
