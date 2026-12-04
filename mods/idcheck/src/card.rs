@@ -4,6 +4,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::font::{Font, BOLD, REGULAR};
+use crate::math::{ceil, floor};
 
 /// An RGBA image, rows top to bottom.
 #[derive(Clone)]
@@ -11,6 +12,12 @@ pub struct Image {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
+}
+
+impl Image {
+    pub fn new(width: u32, height: u32) -> Image {
+        Image { width, height, rgba: alloc::vec![0; (width * height * 4) as usize] }
+    }
 }
 
 /// Reads an uncompressed 24- or 32-bit BMP (what Paint saves, and Make-IdCard.ps1 writes).
@@ -56,22 +63,47 @@ pub fn read_bmp(data: &[u8]) -> Option<Image> {
     Some(Image { width: w as u32, height: h as u32, rgba })
 }
 
-/// Where one value goes: top-left of its capitals, their height, the width it may take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Style {
+    Bold,
+    /// The regular face thickened a little: the weight the game's cards are printed in.
+    Semibold,
+    Regular,
+    /// The regular face slanted (older layouts).
+    Script,
+    /// A handwritten signature, drawn in the slot's box (see `sign.rs`).
+    Sign,
+}
+
+/// Where one value goes: top-left of its capitals, their height, the width it may take (for a
+/// signature, the box it's written in).
 #[derive(Clone, Debug)]
 pub struct Slot {
     pub x: f32,
     pub y: f32,
     pub h: f32,
     pub w: f32,
-    pub bold: bool,
-    /// Slanted, for signatures.
-    pub script: bool,
+    pub style: Style,
     /// How much narrower than the font the lettering runs (1 = as drawn).
     pub squeeze: f32,
+    /// Extra space between letters, in capital heights.
+    pub spacing: f32,
+    /// This value's own ink, instead of the card's.
+    pub ink: Option<[u8; 3]>,
+    /// `x` is where the text ends rather than starts.
+    pub right: bool,
 }
 
-/// `name = "x,y,h,w,style,width"` lines (the layout file); anything else is ignored. Style is
-/// bold (the default), regular or script; width is optional (1 = as drawn).
+impl Slot {
+    /// A slot for plain text drawn by code (the record panel).
+    pub fn text(x: f32, y: f32, h: f32, style: Style) -> Slot {
+        Slot { x, y, h, w: 0.0, style, squeeze: 1.0, spacing: 0.0, ink: None, right: false }
+    }
+}
+
+/// `name = "x,y,h,w,style,width,spacing,ink,align"` lines (the layout file); anything else is
+/// ignored. Only the first four are needed: style is bold (the default), semibold, regular,
+/// script or sign; width 1 = as drawn; spacing 0; ink empty = the card's; align left or right.
 pub fn read_layout(text: &str) -> Vec<(String, Slot)> {
     let mut out = Vec::new();
     for line in text.lines() {
@@ -87,31 +119,61 @@ pub fn read_layout(text: &str) -> Vec<(String, Slot)> {
         }
         let num = |i: usize| parts[i].parse::<f32>().ok();
         let (Some(x), Some(y), Some(h), Some(w)) = (num(0), num(1), num(2), num(3)) else { continue };
-        let style = parts.get(4).copied().unwrap_or("bold");
-        let bold = !(style.eq_ignore_ascii_case("regular") || style.eq_ignore_ascii_case("script"));
-        let script = style.eq_ignore_ascii_case("script");
+        let style = match parts.get(4).map(|s| s.to_ascii_lowercase()).as_deref() {
+            Some("regular") => Style::Regular,
+            Some("semibold") => Style::Semibold,
+            Some("script") => Style::Script,
+            Some("sign") => Style::Sign,
+            _ => Style::Bold,
+        };
         let squeeze = parts.get(5).and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0.2 && *v <= 2.0).unwrap_or(1.0);
-        out.push((key.trim().to_string(), Slot { x, y, h, w, bold, script, squeeze }));
+        let spacing = parts.get(6).and_then(|v| v.parse::<f32>().ok()).filter(|v| *v >= -0.5 && *v <= 2.0).unwrap_or(0.0);
+        let ink = parts.get(7).and_then(|v| parse_rgb(v));
+        let right = parts.get(8).is_some_and(|v| v.eq_ignore_ascii_case("right"));
+        out.push((key.trim().to_string(), Slot { x, y, h, w, style, squeeze, spacing, ink, right }));
     }
     out
 }
 
-/// Prints `text` on `img` in slot `s`, in `rgb`. Squeezes it sideways if it doesn't fit.
-pub fn print(img: &mut Image, s: &Slot, text: &str, rgb: [u8; 3]) {
-    let font: &Font = if s.bold { &BOLD } else { &REGULAR };
+/// How wide `text` comes out in slot `s` before any squeezing to fit.
+pub fn measure(s: &Slot, text: &str) -> f32 {
+    let font = face(s.style);
     let scale = s.h / font.cap_height as f32;
-    let natural: f32 = text.chars().map(|c| advance(font, c) as f32 * scale * s.squeeze).sum();
-    let squeeze = s.squeeze * if s.w > 0.0 && natural > s.w { s.w / natural } else { 1.0 };
+    let n = text.chars().count() as f32;
+    text.chars().map(|c| advance(font, c) as f32 * scale * s.squeeze).sum::<f32>() + s.spacing * s.h * (n - 1.0).max(0.0)
+}
+
+fn face(style: Style) -> &'static Font {
+    if style == Style::Bold { &BOLD } else { &REGULAR }
+}
+
+/// Prints `text` on `img` in slot `s`, in `rgb` (or the slot's own ink). Squeezes it sideways if
+/// it doesn't fit.
+pub fn print(img: &mut Image, s: &Slot, text: &str, rgb: [u8; 3]) {
+    let ink = s.ink.unwrap_or(rgb);
+    if s.style == Style::Sign {
+        crate::sign::draw(img, s, text, ink);
+        return;
+    }
+    let font = face(s.style);
+    let scale = s.h / font.cap_height as f32;
+    let natural = measure(s, text);
+    let fit = if s.w > 0.0 && natural > s.w { s.w / natural } else { 1.0 };
+    let squeeze = s.squeeze * fit;
+    let gap = s.spacing * s.h * fit;
     let top = s.y - font.cap_top as f32 * scale;
-    let slant = if s.script { 0.24 } else { 0.0 };
+    let slant = if s.style == Style::Script { 0.24 } else { 0.0 };
+    // Semibold: each glyph also covers itself shifted this far right (glyph pixels).
+    let bolden = if s.style == Style::Semibold { 0.09 * font.cap_height as f32 } else { 0.0 };
     let baseline = s.y + s.h;
-    let mut pen = s.x;
+    let mut pen = if s.right { s.x - natural * fit } else { s.x };
     for c in text.chars() {
         let adv = advance(font, c);
         if let Some((gw, data)) = glyph(font, c) {
-            draw_glyph(img, font.height, gw, data, pen, top, scale * squeeze, scale, slant, baseline, rgb);
+            let g = Glyph { cell_h: font.height, cell_w: gw, data };
+            draw_glyph(img, &g, pen, top, scale * squeeze, scale, slant, bolden, baseline, ink);
         }
-        pen += adv as f32 * scale * squeeze;
+        pen += adv as f32 * scale * squeeze + gap;
     }
 }
 
@@ -131,21 +193,41 @@ fn glyph(font: &Font, c: char) -> Option<(u32, &'static [u8])> {
     Some((w as u32, &font.data[at as usize..at as usize + len]))
 }
 
-/// Draws one glyph cell scaled by (sx, sy) with its top-left at (x, y), bilinear coverage; rows
-/// above `baseline` lean right by `slant` per pixel of height.
-#[allow(clippy::too_many_arguments)]
-fn draw_glyph(img: &mut Image, cell_h: u32, cell_w: u32, data: &[u8], x: f32, y: f32, sx: f32, sy: f32, slant: f32, baseline: f32, rgb: [u8; 3]) {
-    let lean = slant * cell_h as f32 * sy;
-    let out_w = ceil(cell_w as f32 * sx + lean) as i32 + 1;
-    let out_h = ceil(cell_h as f32 * sy) as i32 + 1;
-    let (x0, y0) = (floor(x - lean) as i32, floor(y) as i32);
-    let at = |gx: i32, gy: i32| -> f32 {
-        if gx < 0 || gy < 0 || gx >= cell_w as i32 || gy >= cell_h as i32 {
+struct Glyph<'a> {
+    cell_h: u32,
+    cell_w: u32,
+    data: &'a [u8],
+}
+
+impl Glyph<'_> {
+    fn at(&self, gx: i32, gy: i32) -> f32 {
+        if gx < 0 || gy < 0 || gx >= self.cell_w as i32 || gy >= self.cell_h as i32 {
             0.0
         } else {
-            data[(gy as u32 * cell_w + gx as u32) as usize] as f32
+            self.data[(gy as u32 * self.cell_w + gx as u32) as usize] as f32
         }
-    };
+    }
+
+    /// Bilinear coverage (0..255) at a point in glyph space.
+    fn sample(&self, gx: f32, gy: f32) -> f32 {
+        let (ix, iy) = (floor(gx), floor(gy));
+        let (fx, fy) = (gx - ix, gy - iy);
+        let (ix, iy) = (ix as i32, iy as i32);
+        self.at(ix, iy) * (1.0 - fx) * (1.0 - fy)
+            + self.at(ix + 1, iy) * fx * (1.0 - fy)
+            + self.at(ix, iy + 1) * (1.0 - fx) * fy
+            + self.at(ix + 1, iy + 1) * fx * fy
+    }
+}
+
+/// Draws one glyph cell scaled by (sx, sy) with its top-left at (x, y); rows above `baseline`
+/// lean right by `slant` per pixel of height; `bolden` thickens it by that many glyph pixels.
+#[allow(clippy::too_many_arguments)]
+fn draw_glyph(img: &mut Image, g: &Glyph<'_>, x: f32, y: f32, sx: f32, sy: f32, slant: f32, bolden: f32, baseline: f32, rgb: [u8; 3]) {
+    let lean = slant * g.cell_h as f32 * sy;
+    let out_w = ceil((g.cell_w as f32 + bolden) * sx + lean) as i32 + 1;
+    let out_h = ceil(g.cell_h as f32 * sy) as i32 + 1;
+    let (x0, y0) = (floor(x - lean) as i32, floor(y) as i32);
     for oy in 0..out_h {
         let py = y0 + oy;
         if py < 0 || py >= img.height as i32 {
@@ -159,35 +241,37 @@ fn draw_glyph(img: &mut Image, cell_h: u32, cell_w: u32, data: &[u8], x: f32, y:
                 continue;
             }
             let gx = (px as f32 + 0.5 - x - slant * (baseline - (py as f32 + 0.5))) / sx - 0.5;
-            let (ix, iy) = (floor(gx), floor(gy));
-            let (fx, fy) = (gx - ix, gy - iy);
-            let (ix, iy) = (ix as i32, iy as i32);
-            let cov = at(ix, iy) * (1.0 - fx) * (1.0 - fy)
-                + at(ix + 1, iy) * fx * (1.0 - fy)
-                + at(ix, iy + 1) * (1.0 - fx) * fy
-                + at(ix + 1, iy + 1) * fx * fy;
+            let mut cov = g.sample(gx, gy);
+            if bolden > 0.0 {
+                cov = cov.max(g.sample(gx - bolden * 0.5, gy)).max(g.sample(gx - bolden, gy));
+            }
             if cov < 1.0 {
                 continue;
             }
-            let a = (cov / 255.0).min(1.0);
-            let o = ((py as u32 * img.width + px as u32) * 4) as usize;
-            for k in 0..3 {
-                let under = img.rgba[o + k] as f32;
-                img.rgba[o + k] = (under + (rgb[k] as f32 - under) * a) as u8;
-            }
+            ink(img, px, py, (cov / 255.0).min(1.0), rgb);
         }
     }
 }
 
-// No libm in the game: the two roundings this needs.
-fn floor(v: f32) -> f32 {
-    let t = v as i32 as f32;
-    if t > v { t - 1.0 } else { t }
-}
-
-fn ceil(v: f32) -> f32 {
-    let t = v as i32 as f32;
-    if t < v { t + 1.0 } else { t }
+/// Puts ink of `rgb` on one pixel with coverage `a` (0..1). Dark ink multiplies with the card, as
+/// printing does, so the card's pattern still shows a little through it; light ink is laid on.
+pub fn ink(img: &mut Image, px: i32, py: i32, a: f32, rgb: [u8; 3]) {
+    if px < 0 || py < 0 || px >= img.width as i32 || py >= img.height as i32 {
+        return;
+    }
+    let o = ((py as u32 * img.width + px as u32) * 4) as usize;
+    let dark = (rgb[0] as u32 * 3 + rgb[1] as u32 * 6 + rgb[2] as u32) < 1280;
+    for k in 0..3 {
+        let under = img.rgba[o + k] as f32;
+        let target = if dark {
+            // Mostly multiplied, a little laid on top so it stays as dark as the ink.
+            let mul = under * rgb[k] as f32 / 255.0;
+            mul * 0.7 + rgb[k] as f32 * 0.3
+        } else {
+            rgb[k] as f32
+        };
+        img.rgba[o + k] = (under + (target - under) * a * 0.96) as u8;
+    }
 }
 
 /// `#rrggbb` or `rrggbb`.

@@ -5,6 +5,7 @@
 
 use alloc::format;
 use alloc::string::String;
+use alloc::vec::Vec;
 
 use zrox::Date;
 
@@ -22,6 +23,17 @@ pub struct Person {
     pub dd: String,
     pub restriction: &'static str,
     pub status: Status,
+    /// Visiting from Liberty State: carries that license instead.
+    pub out_of_state: bool,
+    /// Liberty State address: "133 MOOREHEAD" and "LC 89A88".
+    pub street: String,
+    pub postcode: String,
+    pub eyes: &'static str,
+    pub weight: u32,
+    /// What the warrant is for, and which court issued it.
+    pub warrant: Option<(&'static str, &'static str)>,
+    /// Past convictions and their year, oldest first.
+    pub priors: Vec<(&'static str, u32)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -82,8 +94,9 @@ fn day_in(d: &mut Dice, month: u32) -> u32 {
 }
 
 /// The identity for `seed` (the same seed always gives the same person). `today` decides expiry;
-/// `suspended` is the chance in percent that the license is suspended.
-pub fn make(seed: u64, today: Date, suspended: u64) -> Person {
+/// `rates` how often a license is suspended, from out of state, or there's a warrant.
+pub fn make(seed: u64, today: Date, rates: &Rates) -> Person {
+    let suspended = rates.suspended;
     let mut d = Dice(seed | 1);
     for _ in 0..4 {
         d.roll();
@@ -123,7 +136,78 @@ pub fn make(seed: u64, today: Date, suspended: u64) -> Person {
     } else {
         Status::Valid
     };
-    Person { first, last, male, town, born, issued, expires, height_in, dln, dd, restriction, status }
+
+    // Rolled after the rest, so everyone keeps the name and license they had before these.
+    let out_of_state = d.chance(rates.out_of_state);
+    let street = format!("{} {}", 2 + d.upto(980), d.pick(LIBERTY_STREETS));
+    let postcode = format!("LC {}{}{}{}{}", d.digit(), d.digit(), d.letter(), d.digit(), d.digit());
+    let eyes = d.pick(EYES);
+    let weight = if male { 140 + d.upto(90) as u32 } else { 105 + d.upto(75) as u32 };
+    let warrant = d.chance(rates.warrant).then(|| (d.pick(WARRANTS), d.pick(COURTS)));
+    let mut priors = Vec::new();
+    let n = match d.upto(100) {
+        0..=64 => 0,
+        65..=84 => 1,
+        85..=94 => 2,
+        _ => 3,
+    };
+    for _ in 0..n {
+        let year = today.year.saturating_sub(1 + d.upto(12) as u32).max(born.year + 18);
+        priors.push((d.pick(PRIORS), year));
+    }
+    priors.sort_by_key(|p| p.1);
+    Person {
+        first,
+        last,
+        male,
+        town,
+        born,
+        issued,
+        expires,
+        height_in,
+        dln,
+        dd,
+        restriction,
+        status,
+        out_of_state,
+        street,
+        postcode,
+        eyes,
+        weight,
+        warrant,
+        priors,
+    }
+}
+
+/// How often the rarer things come up, in percent.
+pub struct Rates {
+    pub suspended: u64,
+    pub out_of_state: u64,
+    pub warrant: u64,
+}
+
+const LIBERTY_STREETS: &[&str] = &[
+    "MOOREHEAD", "SCHOTTLER AVE", "BOHAN AVE", "ALGONQUIN BLVD", "DUKES BAY RD", "HOVE BEACH ST", "FRANKFORT AVE",
+    "ASPDIN AVE", "OAK ST", "MAPLE AVE", "UNION DR", "COLUMBUS AVE", "WALNUT WAY", "SILICON ST", "HUNTINGTON ST",
+];
+const EYES: &[&str] = &["BROWN", "BROWN", "BROWN", "HAZEL", "BLUE", "GREEN", "BLACK", "GRAY"];
+const WARRANTS: &[&str] = &[
+    "FAILURE TO APPEAR", "FAILURE TO APPEAR", "PROBATION VIOLATION", "UNPAID CITATIONS", "PETTY THEFT", "BATTERY",
+    "DUI", "POSSESSION", "TRESPASSING", "GRAND THEFT AUTO",
+];
+const COURTS: &[&str] = &["VICE CITY MUNICIPAL", "LEONIDA CIRCUIT", "GRASSRIVERS COUNTY", "PORT GELLHORN COUNTY"];
+const PRIORS: &[&str] = &[
+    "SPEEDING", "SPEEDING", "RECKLESS DRIVING", "DUI", "PETTY THEFT", "DISORDERLY CONDUCT", "POSSESSION",
+    "SHOPLIFTING", "TRESPASSING", "VANDALISM", "BATTERY", "NO INSURANCE",
+];
+
+/// Liberty State prints the birthday month first and the other dates day first (as on Lucia's).
+pub fn liberty_date(d: &Date, day_first: bool) -> String {
+    if day_first {
+        format!("{:02}-{:02}-{}", d.day, d.month, d.year)
+    } else {
+        format!("{:02}-{:02}-{}", d.month, d.day, d.year)
+    }
 }
 
 pub fn date(d: &Date) -> String {
