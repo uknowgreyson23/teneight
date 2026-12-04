@@ -25,6 +25,8 @@ function Build-Mod($dir) {
 Build-Mod duty
 Build-Mod loadout
 Build-Mod idcheck
+Build-Mod patrol
+Build-Mod detain
 Push-Location $root
 try {
     cargo build --release -p badge305-launcher
@@ -37,6 +39,8 @@ $rel = 'target\x86_64-pc-windows-msvc\release'
 Copy-Item (Join-Path $root "mods\duty\$rel\badge305_duty.dll") (Join-Path $out 'Badge305.Duty.asi')
 Copy-Item (Join-Path $root "mods\loadout\$rel\badge305_loadout.dll") (Join-Path $out 'Badge305.Loadout.asi')
 Copy-Item (Join-Path $root "mods\idcheck\$rel\badge305_idcheck.dll") (Join-Path $out 'Badge305.IdCheck.asi')
+Copy-Item (Join-Path $root "mods\patrol\$rel\badge305_patrol.dll") (Join-Path $out 'Badge305.Patrol.asi')
+Copy-Item (Join-Path $root "mods\detain\$rel\badge305_detain.dll") (Join-Path $out 'Badge305.Detain.asi')
 Copy-Item (Join-Path $root 'target\release\Badge305.exe') $out
 Copy-Item (Join-Path $root 'config\*.toml') $out
 Copy-Item (Join-Path $root 'config\README.txt') $out

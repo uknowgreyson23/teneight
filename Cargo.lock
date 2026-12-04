@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "badge305-launcher"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "windows-sys",
  "zrox-layout",
@@ -548,18 +548,18 @@ dependencies = [
 
 [[package]]
 name = "zrox"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "zrox-rt",
 ]
 
 [[package]]
 name = "zrox-layout"
-version = "0.0.2"
+version = "0.0.3"
 
 [[package]]
 name = "zrox-patch"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "ed25519-dalek",
  "getrandom",
@@ -574,7 +574,7 @@ dependencies = [
 
 [[package]]
 name = "zrox-rt"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "libm",
  "zrox-layout",

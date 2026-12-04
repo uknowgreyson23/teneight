@@ -1,0 +1,18 @@
+# Badge305 stop and detain.
+
+[keys]
+# Next to someone: stop them. Again: detain (they walk behind you). Again next to a car: into the
+# back seat.
+stop_or_detain = "U"
+# Let them go.
+let_go = "L"
+
+[mod]
+# How close someone has to be to stop them, in metres.
+reach_m = 6
+# How close the car has to be to put them in it, in metres.
+car_reach_m = 10
+# Chance someone runs when you stop them, in percent.
+run_percent = 8
+# Only while on duty (Badge305.Duty).
+only_on_duty = true

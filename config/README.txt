@@ -1,11 +1,11 @@
-Badge305 0.0.2
+Badge305 0.0.3
 ==============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
 runtime such as VIctory or Darner).
 
-What's in it so far: start a shift (your officer loads in, ON DUTY, baton, taser and Glock) and
-ask people for ID (their driver license pops up).
+What's in it so far: start a shift (your officer loads in, ON DUTY, baton, taser and Glock),
+bring your patrol car, ask people for ID (their driver license pops up), stop and detain people.
 
 
 Install
@@ -41,6 +41,8 @@ Play
 2. Run Badge305.exe and click Go On Duty.
 3. In the game: "Loading your patrol officer...", then ON DUTY, then your kit.
 4. Walk up to someone and press I: their license comes up on the right. I again puts it away.
+   K brings your patrol car. U stops someone, U again detains them, U next to the car puts them
+   in the back, L lets them go.
 
 Badge305 doesn't change any game files or saves. It lasts until you close the game.
 
@@ -51,8 +53,12 @@ Badge305.exe            the launcher
 Badge305.Duty.asi       starts the shift
 Badge305.Loadout.asi    hands out the kit
 Badge305.IdCheck.asi    ask for ID
+Badge305.Patrol.asi     your patrol car
+Badge305.Detain.asi     stop, detain, release
 Badge305.Loadout.toml   which weapons and how much ammo (open it in Notepad)
 Badge305.IdCheck.toml   key, card picture, how long it stays up
+Badge305.Patrol.toml    which car (if the car it picks looks wrong, see Problems)
+Badge305.Detain.toml    keys, how close, how often people run
 ids\Make-IdCard.ps1     makes the card from your game's texture
 
 
@@ -61,6 +67,8 @@ Problems
 zrox.log (and mods\*.log) next to the game say what each part did. If the kit is missing a weapon,
 the log names what it looked for; change the names in Badge305.Loadout.toml to what the game calls
 it. "No ID card picture" means ids\leonida_license.bmp isn't there yet (see above).
+If K brings an odd car, or none: the log lists the vehicles whose names sound like police ones
+("police-looking vehicles"); put one of those names in Badge305.Patrol.toml.
 
 Other mod DLLs in <game folder>\mods are linked in along with Badge305, so they keep running.
 

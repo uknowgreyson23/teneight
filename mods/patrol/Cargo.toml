@@ -1,0 +1,27 @@
+[package]
+name = "badge305-patrol"
+description = "Badge305: your patrol car, brought to you on duty."
+version = "0.0.3"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[lib]
+name = "badge305_patrol"
+crate-type = ["cdylib"]
+
+[dependencies]
+zrox = { path = "../../third_party/zrox/crates/zrox" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+debug = false
+strip = true

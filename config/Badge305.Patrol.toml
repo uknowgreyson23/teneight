@@ -1,0 +1,18 @@
+# Badge305 patrol car.
+
+[keys]
+# Bring your patrol car (near it, says how far it is).
+patrol_car = "K"
+
+[zrox]
+log_file = true
+
+[mod]
+# Which car: names to look for, | between them, the first one the game has wins. A model hash
+# (0x...) works too. The game has no one "police car", so if this picks something odd, look in
+# mods\badge305-patrol.log (or zrox.log) for "police-looking vehicles" and put one of those here.
+car = "Police Cruiser|Police Interceptor|Sheriff Cruiser|Police|Sheriff"
+# A blip on the map that follows the car.
+blip = true
+# Only while on duty (Badge305.Duty).
+only_on_duty = true
