@@ -83,7 +83,7 @@ fn register(m: &mut Mod) {
 
     let flag = on_duty.clone();
     m.export("on_duty", "-> true while the shift is on", move |_, _| Ok(Args::new().with(flag.get())));
-    m.export("version", "-> the TenEight version, like v0.2.0", |_, _| Ok(Args::new().with(VERSION)));
+    m.export("version", "-> the TenEight version, like v0.2.1", |_, _| Ok(Args::new().with(VERSION)));
 
     let flag = on_duty.clone();
     m.on_unload(move |g| {

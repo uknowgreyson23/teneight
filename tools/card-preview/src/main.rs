@@ -15,6 +15,9 @@ extern crate alloc;
 // person.rs and panel.rs take their Date from zrox; here it's the one below.
 extern crate self as zrox;
 
+#[allow(dead_code)]
+#[path = "../../../mods/idcheck/src/citation.rs"]
+mod citation;
 #[path = "../../../mods/idcheck/src/card.rs"]
 mod card;
 #[path = "../../../mods/idcheck/src/font.rs"]
@@ -120,6 +123,28 @@ fn all(dir: &Path, out: &Path) {
         }
         let shot = screen(&filled, record.as_ref());
         write_png(&out.join(format!("{name}_shot.png")), &resize(&shot, SHOT_WIDTH));
+        // A citation and a written warning for the local driver, as TenEight.Traffic writes them.
+        if name == "leonida_license" {
+            for (file, key, speeds, warning) in [("citation", "speeding", Some((35, 54)), false), ("warning", "tail_light", None, true)] {
+                let t = citation::Ticket {
+                    statute: citation::statute(key),
+                    speeds,
+                    warning,
+                    reference: citation::reference(&TODAY, if warning { 382 } else { 381 }),
+                    today: TODAY,
+                    clock: CLOCK,
+                    officer: "Dana Whitlock",
+                    badge: "482913-027",
+                    officer_strokes: &[],
+                    vehicle: ("Declasse", "Vigero"),
+                    location: "OCEAN DR AND 9TH ST, VICE CITY",
+                };
+                let doc = citation::draw(&t, p);
+                write_png(&out.join(format!("{file}.png")), &doc);
+                write_png(&out.join(format!("{file}_shot.png")), &resize(&present::hold(&doc, TILT, true), 560));
+                std::fs::write(out.join(format!("{file}.ticket")), citation::ticket_file(&t, p)).ok();
+            }
+        }
         // The back, if there is one, held up leaning the other way (as when it's turned over).
         if let Ok((bimg, blayout)) = load(&dir.join(format!("{name}_back.bmp")), &dir.join(format!("{name}_back.toml"))) {
             let back = if name == "vcpd_id" { fill(&bimg, &blayout, officer) } else { fill(&bimg, &blayout, |k| person::field(p, k)) };

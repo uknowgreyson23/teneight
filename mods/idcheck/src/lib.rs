@@ -22,6 +22,7 @@
 extern crate alloc;
 
 mod card;
+mod citation;
 mod font;
 mod math;
 mod panel;
@@ -99,6 +100,8 @@ enum Loaded {
 enum Showing {
     Id,
     Badge,
+    /// A citation or written warning (TenEight.Traffic asks for one).
+    Citation,
 }
 
 /// One side of the card on screen: its texture and where it goes.
@@ -185,6 +188,13 @@ fn register(m: &mut Mod) {
     let (c, s) = (cfg.clone(), state.clone());
     m.action("show_badge", Chord::new(Key::I).shift(), move |g| badge(g, &c, &s));
 
+    let (c, s) = (cfg.clone(), state.clone());
+    m.export(
+        "write_citation",
+        "(model, slot, offense, posted mph, clocked mph, make, model name, location, warning) -> citation number, amount, statute",
+        move |g, a| write_citation(g, &c, &s, a),
+    );
+
     let s = state.clone();
     m.on_unload(move |g| {
         hide(g, &mut s.borrow_mut().shown);
@@ -232,7 +242,7 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
     };
 
     let model = them.model().map_or(0, |m| m.hash());
-    let seed = model ^ (u64::from(them.slot()) << 17) ^ 0x9E37_79B9_7F4A_7C15;
+    let seed = seed_of(model, them.slot());
     let today = g.date();
     let mut who = person::make(seed, today, &cfg.rates);
 
@@ -273,6 +283,62 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
     zrox::log!("ID: {full}, born {}, DLN {}, {status} {warrant}", person::date(&who.born), who.dln);
     g.emit("teneight.id_checked", Args::new().with(full.as_str()).with(status).with(warrant))?;
     Ok(())
+}
+
+/// Who someone is, from their model and pool slot: the same person every time they're asked.
+fn seed_of(model: u64, slot: u32) -> u64 {
+    model ^ (u64::from(slot) << 17) ^ 0x9E37_79B9_7F4A_7C15
+}
+
+/// A citation (or written warning) for the driver TenEight.Traffic stopped: shown like the ID
+/// card, and saved as an eSummons ticket in `citations\`.
+fn write_citation(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>, a: &Args) -> Result<Args> {
+    let model = a.int(0).unwrap_or(0) as u64;
+    let slot = a.int(1).unwrap_or(0) as u32;
+    let statute = citation::statute(a.str(2).unwrap_or("speeding"));
+    let speeds = match (a.int(3), a.int(4)) {
+        (Some(p), Some(c)) if p > 0 && c > 0 => Some((p as u32, c as u32)),
+        _ => None,
+    };
+    let (make, model_name) = (a.str(5).unwrap_or(""), a.str(6).unwrap_or(""));
+    let location = a.str(7).unwrap_or("VICE CITY").to_string();
+    let warning = a.bool(8).unwrap_or(false);
+
+    let today = g.date();
+    let who = person::make(seed_of(model, slot), today, &cfg.rates);
+    let (officer, badge) = officer(g, cfg);
+    let strokes = g.read_mod_text("signature.txt").map(|t| sign::parse(&t)).unwrap_or_default();
+    let store = g.store();
+    let seq = store.get_i64("citation_seq").unwrap_or(0) as u32 + 1;
+    let _ = store.set("citation_seq", seq);
+    let ticket = citation::Ticket {
+        statute,
+        speeds,
+        warning,
+        reference: citation::reference(&today, seq),
+        today,
+        clock: g.clock(),
+        officer: &officer,
+        badge: &badge,
+        officer_strokes: &strokes,
+        vehicle: (make, model_name),
+        location: &location,
+    };
+    let img = citation::draw(&ticket, &who);
+    let file = format!("citations/{}.ticket", ticket.reference);
+    if let Err(e) = g.write_mod_file(&file, citation::ticket_file(&ticket, &who).as_bytes()) {
+        zrox::log!("citation: couldn't save {file}: {e:?}");
+    }
+    zrox::log!("citation {}: F.S. {} {}, ${}", ticket.reference, statute.code, statute.title, ticket.amount());
+    if state.borrow().shown.what.is_some() {
+        hide(g, &mut state.borrow_mut().shown);
+    }
+    show(g, cfg, state, Showing::Citation, &img, None, None, g.now_ms())?;
+    Ok(Args::new()
+        .with(ticket.reference.as_str())
+        .with(i64::from(ticket.amount()))
+        .with(format!("F.S. {}", statute.code).as_str())
+        .with(statute.title))
 }
 
 /// Your own VCPD ID card.
@@ -510,7 +576,9 @@ fn show(
                 }
             }
             g.show_image(CARD_ID, dict, front.hash, front.at)?;
-            let (s2, show_ms) = (s.clone(), c.seconds * 1000);
+            // A citation stays up twice as long: there is more to read.
+            let long = if what == Showing::Citation { 2 } else { 1 };
+            let (s2, show_ms) = (s.clone(), c.seconds * 1000 * long);
             let task = g.every(TICK_MS, move |g| tick(g, &c, &s2, serial));
             let mut st = s.borrow_mut();
             let sh = &mut st.shown;

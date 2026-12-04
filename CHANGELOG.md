@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.2.1
+
+- **Citations, eSummons style.** Y at a traffic stop writes a Uniform Traffic Citation the way
+  eSummons v0.4.6.1 (https://esummons.web.app) writes one, and Shift+Y a Written Warning:
+  agency header, citation number (`VCPD-2026-1204-0381`), the driver (the same person as their
+  ID card), the vehicle (its make and model from the game, a plate), the offense, the amount due
+  or a court date, your signature (the one you drew in TenEight.exe) and theirs, a barcode and
+  the copy line. It comes up on screen like the ID card.
+- **Real Florida Statutes**: 316.183(2) unlawful speed (with the posted and clocked speed and
+  the fine for how far over), 316.075(1)(c)1 red light, 316.123(2)(a) stop sign, 316.221(1)
+  tail lamp, 316.614(5) seatbelt, 320.07(3)(a) expired registration, 316.0895(1) following too
+  closely, 316.305(3)(a) wireless device, 316.155(1) turn signal, 316.217(1)(a) headlamps,
+  316.089(1) single lane, 316.1925(1) careless driving, 316.646(1) proof of insurance, and the
+  criminal ones that need a court date: 316.192(1)(a) reckless driving, 316.1935(1) fleeing
+  (anyone who ran from the stop), 322.03(1) and 322.34(2). Amounts are typical Florida county
+  totals.
+- **eSummons `.ticket` files**: every citation and warning is also saved to
+  `mods\ten_eight\citations\<number>.ticket`, in eSummons' own ticket format, so it opens in
+  eSummons.
+- `teneight.stop_ended` has a third value, the citation number. New export `ten_eight` /
+  `write_citation` for other mods.
+
 ## v0.2.0
 
 - **Arrests**: U on someone you've stopped arrests them the way the game's own police do, and

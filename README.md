@@ -6,7 +6,7 @@ them, call backup.
 
 10-8 is radio code for "in service". Up to v0.0.3 this was called Badge305.
 
-**Status: v0.2.0, early.** What's in it:
+**Status: v0.2.1, early.** What's in it:
 
 | Part | Key | What it does |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ them, call backup.
 | `TenEight.IdCheck.asi` | I, Shift+I | The person's driver license on screen, filled in and signed, with their record check under it. Hold I to turn it over. Shift+I shows your own VCPD ID. |
 | `TenEight.Detain.asi` | U, L | Stop someone (hands up), arrest them the way the game's police do (handcuffs; they walk behind you), tackle anyone who runs, put them in the back of the car, let them go. |
 | `TenEight.Backup.asi` | B | Two officers in your uniform, armed. They stay with you and fight for you. |
-| `TenEight.Traffic.asi` | T, Y, Shift+Y | Traffic stops: T behind a car pulls it over to the shoulder. Walk up, check their license, order them out; Y writes a ticket, Shift+Y a warning. Some floor it. |
+| `TenEight.Traffic.asi` | T, Y, Shift+Y | Traffic stops: T behind a car pulls it over to the shoulder. Walk up, check their license, order them out; Y writes an eSummons-style citation under the Florida Statutes, Shift+Y a written warning. Some floor it. |
 
 Callouts, a radio and arrests at the station are planned. See
 [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
@@ -43,10 +43,20 @@ whether from a stop or just legging it past you, gets tackled: catch up and pres
 Pull up behind a car and press T. The driver pulls onto the shoulder a little way ahead, stops
 and turns the engine off. Walk up to the window: I asks for their license (and runs the record
 check), T orders them out of the car, where they stand with their hands up, and U from there
-detains them. Y writes a ticket, Shift+Y lets them off with a warning, and they get back in and
-drive on. Every stop has a reason (speeding, a broken tail light, no seatbelt, ...) and a fine.
-Now and then a driver floors it instead of stopping: catch them, and T once the car has
-stopped.
+detains them. Y writes them a citation, Shift+Y a written warning, and they get back in and
+drive on. Now and then a driver floors it instead of stopping: catch them, and T once the car
+has stopped (they're cited for fleeing).
+
+The citation is written the way [eSummons](https://esummons.web.app) (v0.4.6.1) writes one:
+agency header, citation number, the driver (the same person their ID card shows), the vehicle,
+the offense with the real Florida Statute (Leonida is Florida: 316.183(2) unlawful speed with
+the posted and clocked speed, 316.075(1)(c)1 red light, 316.614(5) seatbelt, 320.07(3)(a)
+expired registration, 316.1935(1) fleeing, ...), the amount due or a court date, your signature
+and theirs, and a barcode. It comes up on screen, and it's saved as an eSummons `.ticket` file
+in `mods\ten_eight\citations\` that eSummons opens. The amounts are typical Florida county
+totals and vary from county to county.
+
+![A citation for speeding](docs/screenshots/citation.png)
 
 ## The uniform
 
@@ -102,7 +112,7 @@ TenEight doesn't touch game files or saves. Everything happens in memory while t
 
 ## Install
 
-Download `TenEight-Setup-v0.2.0.exe` from the releases and run it. It finds the game (or you
+Download `TenEight-Setup-v0.2.1.exe` from the releases and run it. It finds the game (or you
 point it there), makes the mods folder if there isn't one or lets you pick it, and puts TenEight
 in `<game folder>\mods\ten_eight\`. It can also make the desktop and Start menu shortcuts, and
 your ID cards if you've exported the card textures. An older TenEight in `mods\TenEight` is moved
@@ -111,7 +121,7 @@ Installed apps.
 
 ![TenEight Setup](docs/screenshots/setup.png)
 
-Without setup: extract the `ten_eight` folder from `TenEight-v0.2.0.zip` into
+Without setup: extract the `ten_eight` folder from `TenEight-v0.2.1.zip` into
 `<game folder>\mods\`.
 
 Then start the game, load into the story, run `TenEight.exe` and click **Go on duty**.

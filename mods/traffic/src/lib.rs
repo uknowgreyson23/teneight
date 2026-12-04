@@ -11,7 +11,9 @@
 //!   get back in and drive off.
 //! - **T** in your car during a stop calls it off.
 //!
-//! Every stop has a reason (speeding, a broken tail light, ...) and a ticket a fine to go with it.
+//! Every stop has a reason (speeding, a broken tail light, ...), and Y writes it up as a citation
+//! the way eSummons does (TenEight.IdCheck draws it and saves the .ticket file), citing the
+//! Florida Statute for it, with the amount due or a court date.
 //! Other mods hear `teneight.pulled_over` (reason), `teneight.stop_fled` and
 //! `teneight.stop_ended` (`ticket` or `warning`, the fine).
 
@@ -23,6 +25,7 @@ extern crate alloc;
 mod game_commands;
 
 use alloc::format;
+use alloc::string::{String, ToString};
 use alloc::rc::Rc;
 use core::cell::RefCell;
 
@@ -30,20 +33,25 @@ use zrox::{Args, Blip, BlipType, Chord, DrivingStyle, Flow, Gait, Game, Key, Mod
 
 zrox::register!(register);
 
-/// What they were pulled over for, and the fine on the ticket (dollars).
-const REASONS: &[(&str, u32)] = &[
-    ("speeding", 180),
-    ("speeding", 240),
-    ("running a red light", 260),
-    ("a broken tail light", 95),
-    ("no seatbelt", 120),
-    ("expired tags", 140),
-    ("rolling through a stop sign", 160),
-    ("following too closely", 150),
-    ("being on the phone while driving", 200),
-    ("no turn signal", 90),
-    ("driving without headlights", 110),
-    ("reckless driving", 420),
+/// What they were pulled over for: the offense (as TenEight.IdCheck's citation knows it, by its
+/// Florida Statute) and how to say it.
+const REASONS: &[(&str, &str)] = &[
+    ("speeding", "speeding"),
+    ("speeding", "speeding"),
+    ("speeding", "speeding"),
+    ("red_light", "running a red light"),
+    ("tail_light", "a broken tail light"),
+    ("seatbelt", "no seatbelt"),
+    ("expired_tag", "expired tags"),
+    ("stop_sign", "rolling through a stop sign"),
+    ("following", "following too closely"),
+    ("phone", "being on the phone while driving"),
+    ("turn_signal", "no turn signal"),
+    ("headlights", "driving without headlights"),
+    ("lane", "weaving out of their lane"),
+    ("careless", "careless driving"),
+    ("no_insurance", "no proof of insurance"),
+    ("reckless", "reckless driving"),
 ];
 
 struct Config {
@@ -69,7 +77,12 @@ enum Phase {
 struct Stop {
     car: ScriptHandle,
     driver: ScriptHandle,
-    reason: (&'static str, u32),
+    /// The offense and how to say it.
+    reason: (&'static str, &'static str),
+    /// Posted and clocked speed, when it was speeding.
+    speeds: Option<(u32, u32)>,
+    /// They ran: that's what the citation is for now.
+    fled: bool,
     phase: Phase,
     blip: Option<Blip>,
     watch: Option<TaskId>,
@@ -158,6 +171,8 @@ fn press(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
     let here = me.position()?;
     state.borrow_mut().dice ^= (u64::from(here.x.to_bits()) << 21 ^ u64::from(here.y.to_bits())) | 1;
     let reason = REASONS[(roll(state) % REASONS.len() as u64) as usize];
+    let posted = [30u32, 35, 40, 45, 55][(roll(state) % 5) as usize];
+    let speeds = (reason.0 == "speeding").then(|| (posted, posted + 9 + (roll(state) % 20) as u32));
     let blip = g.add_blip_on_vehicle(BlipType::CAR, &car).ok();
 
     if roll(state) % 100 < cfg.run_percent {
@@ -166,6 +181,8 @@ fn press(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
             car: car_h,
             driver: driver_h,
             reason,
+            speeds,
+            fled: true,
             phase: Phase::Fled,
             blip,
             watch: None,
@@ -188,10 +205,21 @@ fn press(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
 
     let (c, s) = (cfg.clone(), state.clone());
     let watch = g.every(400, move |g| watch_stop(g, &c, &s));
-    state.borrow_mut().stop = Some(Stop { car: car_h, driver: driver_h, reason, phase: Phase::PullingOver, blip, watch: Some(watch), spot, since: g.now_ms() });
-    zrox::log!("traffic stop: {}", reason.0);
-    g.help_text(&format!("Pulling them over for {}.", reason.0), 4000)?;
-    g.emit("teneight.pulled_over", Args::new().with(reason.0))
+    state.borrow_mut().stop = Some(Stop {
+        car: car_h,
+        driver: driver_h,
+        reason,
+        speeds,
+        fled: false,
+        phase: Phase::PullingOver,
+        blip,
+        watch: Some(watch),
+        spot,
+        since: g.now_ms(),
+    });
+    zrox::log!("traffic stop: {}", reason.1);
+    g.help_text(&format!("Pulling them over for {}.", reason.1), 4000)?;
+    g.emit("teneight.pulled_over", Args::new().with(reason.1))
 }
 
 /// The closest car in front of `mine`, more or less in its lane, with someone at the wheel.
@@ -239,7 +267,7 @@ fn watch_stop(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Res
                 g.help_text(
                     &format!(
                         "Pulled over for {}. Walk up: I asks for their license, T orders them out, Y writes a ticket, Shift+Y a warning.",
-                        reason.0
+                        reason.1
                     ),
                     9000,
                 )?;
@@ -250,6 +278,7 @@ fn watch_stop(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Res
         Phase::Stopped if speed > 4.0 => {
             if let Some(s) = state.borrow_mut().stop.as_mut() {
                 s.phase = Phase::Fled;
+                s.fled = true;
             }
             g.help_text("They're taking off!", 4000)?;
             g.emit("teneight.stop_fled", Args::new())?;
@@ -310,28 +339,72 @@ fn back_in(g: &Game<'_>, state: &Rc<RefCell<State>>, car: &Vehicle<'_>, driver: 
     g.help_text("Back in the car.", 3000)
 }
 
-/// Y (ticket) and Shift+Y (warning): the stop ends and they drive on.
+/// Y (citation) and Shift+Y (written warning): TenEight.IdCheck writes it up the way eSummons
+/// does and shows it, the stop ends and they drive on.
 fn finish(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>, ticket: bool) -> Result<()> {
-    let Some((car_h, reason, phase)) = state.borrow().stop.as_ref().map(|s| (s.car, s.reason, s.phase)) else {
+    let Some((car_h, driver_h, reason, speeds, fled, phase)) =
+        state.borrow().stop.as_ref().map(|s| (s.car, s.driver, s.reason, s.speeds, s.fled, s.phase))
+    else {
         return g.notify("No traffic stop going on (T behind a car starts one).");
     };
     if phase == Phase::Fled || phase == Phase::PullingOver {
         return g.notify("They haven't stopped yet.");
     }
-    if let Some(car) = g.vehicle_from_handle(car_h) {
+    let car = g.vehicle_from_handle(car_h);
+    if let Some(car) = &car {
         if g.player()?.position()?.distance(car.position()?) > 15.0 {
             return g.notify("Walk back to the car first.");
         }
     }
-    let line = if ticket {
-        format!("Ticket written for {}: ${}. They're on their way.", reason.0, reason.1)
-    } else {
-        format!("Let off with a warning for {}. They're on their way.", reason.0)
+    // Running from you is what they get written up for now.
+    let (offense, phrase) = if fled { ("fleeing", "fleeing from you") } else { reason };
+
+    // Who they are (the same person their ID card shows), what they drive, where this is.
+    let driver = g.ped_from_handle(driver_h);
+    let (model, slot) = driver.as_ref().map_or((0, 0), |p| (p.model().map_or(0, |m| m.hash()), p.slot()));
+    let (make, model_name) = car
+        .as_ref()
+        .and_then(|c| c.model().ok())
+        .and_then(|m| g.vehicle_models().into_iter().find(|v| v.model.hash() == m.hash()))
+        .map_or((String::new(), String::new()), |v| (v.make, v.name));
+    let here = g.player()?.position()?;
+    let location = format!("VICE CITY, LEONIDA  (GRID {:.0} / {:.0})", here.x, here.y);
+    let (posted, clocked) = speeds.map_or((0, 0), |(p, c)| (i64::from(p), i64::from(c)));
+    let args = Args::new()
+        .with(model as i64)
+        .with(i64::from(slot))
+        .with(offense)
+        .with(posted)
+        .with(clocked)
+        .with(make.as_str())
+        .with(model_name.as_str())
+        .with(location.as_str())
+        .with(!ticket);
+    let written = g.call_export("ten_eight", "write_citation", &args).ok();
+
+    let line = match (&written, ticket) {
+        (Some(a), true) => {
+            let amount = a.int(1).unwrap_or(0);
+            let due = if amount > 0 { format!("${amount}") } else { "a court date".to_string() };
+            format!("Citation {} for {phrase}: {} {}, {due}. They're on their way.", a.str(0).unwrap_or(""), a.str(2).unwrap_or(""), title(a.str(3).unwrap_or("")))
+        }
+        (Some(a), false) => format!("Written warning {} for {phrase}. They're on their way.", a.str(0).unwrap_or("")),
+        (None, true) => format!("Ticket written for {phrase}. They're on their way."),
+        (None, false) => format!("Let off with a warning for {phrase}. They're on their way."),
     };
     end(g, cfg, state, true);
-    g.help_text(&line, 5000)?;
-    let fine = if ticket { reason.1 } else { 0 };
-    g.emit("teneight.stop_ended", Args::new().with(if ticket { "ticket" } else { "warning" }).with(fine as i64))
+    g.help_text(&line, 8000)?;
+    let fine = written.as_ref().and_then(|a| a.int(1)).unwrap_or(0);
+    let number = written.as_ref().and_then(|a| a.str(0)).unwrap_or("").to_string();
+    g.emit(
+        "teneight.stop_ended",
+        Args::new().with(if ticket { "ticket" } else { "warning" }).with(if ticket { fine } else { 0 }).with(number.as_str()),
+    )
+}
+
+/// "UNLAWFUL SPEED" as "unlawful speed".
+fn title(s: &str) -> String {
+    s.to_ascii_lowercase()
 }
 
 /// Ends the stop. With `drive_on` the driver goes back to the car (unless TenEight.Detain has

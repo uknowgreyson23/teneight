@@ -22,7 +22,7 @@ listen in or ask them things. Module names are the crate names below.
 | `teneight.backup` | teneight-backup | how many officers came |
 | `teneight.pulled_over` | teneight-traffic | what for (`speeding`, ...) |
 | `teneight.stop_fled` | teneight-traffic | (none) |
-| `teneight.stop_ended` | teneight-traffic | `ticket` or `warning`, the fine in dollars (0 for a warning) |
+| `teneight.stop_ended` | teneight-traffic | `ticket` or `warning`, the fine in dollars (0 for a warning or a court date), the citation number |
 
 ```rust
 m.on("teneight.id_checked", |g, a| {
@@ -43,6 +43,7 @@ m.on("teneight.id_checked", |g, a| {
 | teneight-patrol | `car_position` | the patrol car's position, nothing if there's none |
 | teneight-detain | `held` | bool: someone is stopped or detained |
 | teneight-traffic | `stopped` | bool: a traffic stop is going on |
+| ten_eight | `write_citation` | takes the driver's model hash and pool slot, the offense (`speeding`, `red_light`, ... see `mods/idcheck/src/citation.rs`), posted and clocked mph (0 if none), make, model, location, and true for a warning; shows it and saves the `.ticket`; returns the citation number, the amount and the statute |
 
 ```rust
 let on = g.call_export("teneight-duty", "on_duty", &Args::new())?.bool(0).unwrap_or(false);

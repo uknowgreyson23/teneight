@@ -1,4 +1,4 @@
-TenEight v0.2.0
+TenEight v0.2.1
 ===============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
@@ -10,7 +10,7 @@ delete it yourself.
 
 Install
 -------
-The easy way: run TenEight-Setup-v0.2.0.exe (from the same releases page). It finds the game,
+The easy way: run TenEight-Setup-v0.2.1.exe (from the same releases page). It finds the game,
 makes the mods folder if there isn't one, puts TenEight in <game folder>\mods\ten_eight\, and
 can make shortcuts and your ID cards. Remove it again from Settings > Apps > Installed apps.
 
@@ -46,7 +46,7 @@ Keys (change them in the .toml files, open them in Notepad):
     L        let them go (cuffs off)
     B        call backup (B again sends them back)
     T        in your car: pull over the car in front (see Traffic stops)
-    Y        write a ticket at a traffic stop (Shift+Y: a warning)
+    Y        write a citation at a traffic stop (Shift+Y: a written warning)
     F10      end the shift / start it again
 
 On duty the police don't come after you.
@@ -60,11 +60,15 @@ Walk up to the driver's window:
     I        their license, and the record check
     T        "Step out of the car": they stand by it with their hands up (T again: back in)
     U        once they're out: detain them (TenEight.Detain)
-    Y        write them a ticket; they drive on
-    Shift+Y  let them off with a warning; they drive on
+    Y        write them a citation (Florida Statutes, eSummons style); they drive on
+    Shift+Y  a written warning instead; they drive on
 
 Some drivers floor it instead of stopping. Chase them; once the car has stopped, T next to it.
 T while you're in your car calls a stop off.
+
+The citation comes up on screen and is saved in the citations folder as an eSummons .ticket
+file (open it in eSummons, https://esummons.web.app). It cites the real Florida Statute for
+the offense; the amounts are typical Florida county totals.
 
 
 Your uniform
@@ -131,6 +135,7 @@ VERSION.txt             which version this is
 signature.txt           your signature, once you have drawn one in TenEight.exe
 TenEight Setup.exe      takes TenEight out again (when setup installed it)
 ids\Make-IdCard.ps1     makes the ID cards from your game's textures
+citations\              every citation and warning you write, as eSummons .ticket files
 
 
 Problems
