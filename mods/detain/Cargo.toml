@@ -1,7 +1,7 @@
 [package]
 name = "teneight-detain"
 description = "TenEight: stop people, walk them to the car, let them go."
-version = "0.3.4"
+version = "0.3.5"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false

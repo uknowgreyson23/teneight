@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.3.5
+
+The uniform no longer leaves you (or your own character) standing there bare.
+
+- **Uniform pieces go over the body's own clothes** instead of replacing the whole outfit. Up to
+  v0.3.4 a piece that didn't fit the body (10 of 31 in the test) left bare skin where it went, so
+  going on duty could leave the officer model with no clothes on.
+- **Your own character is hidden while you play as the officer** (it used to stand next to you
+  in your clothes), and comes back when you go off duty or press Ctrl+O. Uses the game's
+  `SET_ENTITY_VISIBLE` (confirmed in the game by the NativeDB).
+- **DETAIN is a real controller button now**, drawn like the game's own prompts (JACK, LOCAL):
+  in their column at the bottom right, the button on a white disc, a thin line under the row.
+  Aiming at someone, press **D-pad right** (the game's `INPUT_CONTEXT`, E on the keyboard) to
+  stop them; U still works. `aim_button` and `aim_button_glyph` in TenEight.Detain.toml pick
+  another button. (The game's own prompt list, `_UI_PROMPT_*`, can't take a DETAIN entry yet:
+  the NativeDB has no way to set a prompt's text, and those names aren't checked in the game.)
+- Tested in the game on the Darner engine: heads, faces and hair draw right (0 dropped draws).
+
 ## v0.3.4
 
 - **Spillman CAD 6.3 comes in the zip**: `ten_eight\cad\SpillmanCAD-6.3`, the CAD app ready to run

@@ -44,6 +44,7 @@ mod sign;
 use alloc::rc::Rc;
 use core::cell::RefCell;
 
+use zrox::controls::{self, Control};
 use zrox::query::Force;
 use zrox::{Args, Flow, Gait, Game, Key, Mod, Ped, RelationshipGroup, Result, ScriptHandle, Seat, TaskId, Vec3};
 
@@ -73,6 +74,10 @@ struct Config {
     prompt: bool,
     /// The game's own arrest (grab, ground, knee, cuffs) with you as the officer.
     arrest_animation: bool,
+    /// The controller button that stops whoever you're aiming at (a game control action), and
+    /// how the prompt draws it.
+    button: Option<Control>,
+    glyph: aim::Glyph,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -101,6 +106,8 @@ struct State {
     prompt: aim::Prompt,
     /// Your relationship group while the game's arrest has you in the police one.
     own_group: Option<u32>,
+    /// The aim button was down at the last look (a press counts once, on the way down).
+    button_down: bool,
 }
 
 fn register(m: &mut Mod) {
@@ -114,8 +121,20 @@ fn register(m: &mut Mod) {
         game_commands: m.setting_bool("game_commands").unwrap_or(true),
         prompt: m.setting_bool("aim_prompt").unwrap_or(true),
         arrest_animation: m.setting_bool("arrest_animation").unwrap_or(true),
+        button: match m.setting("aim_button") {
+            Some(s) if s.trim().is_empty() || s.trim().eq_ignore_ascii_case("none") => None,
+            Some(s) => Some(Control::named(s.trim())),
+            None => Some(Control::named("INPUT_CONTEXT")),
+        },
+        glyph: aim::Glyph::named(&m.setting("aim_button_glyph").unwrap_or_default()),
     });
-    let state = Rc::new(RefCell::new(State { held: None, dice: 0x2545_F491_4F6C_DD1D, prompt: aim::Prompt::new("U"), own_group: None }));
+    let state = Rc::new(RefCell::new(State {
+        held: None,
+        dice: 0x2545_F491_4F6C_DD1D,
+        prompt: aim::Prompt::new(cfg.glyph),
+        own_group: None,
+        button_down: false,
+    }));
 
     let (c, s) = (cfg.clone(), state.clone());
     m.action("stop_or_detain", Key::U, move |g| press(g, &c, &s));
@@ -144,6 +163,17 @@ fn register(m: &mut Mod) {
             let show = c.prompt && s.borrow().held.is_none() && aim::target(g).is_some() && (!c.need_duty || on_duty(g));
             if let Err(e) = s.borrow_mut().prompt.update(g, show) {
                 zrox::log!("prompt: {e:?}");
+            }
+            // The controller button: a press while the prompt is up stops them, like U.
+            if let Some(b) = c.button {
+                let down = show && controls::pressed(g, b);
+                let was = core::mem::replace(&mut s.borrow_mut().button_down, down);
+                if down && !was {
+                    zrox::log!("prompt: controller button pressed");
+                    if let Err(e) = press(g, &c, &s) {
+                        zrox::log!("prompt: {e:?}");
+                    }
+                }
             }
             Ok(Flow::Continue)
         });

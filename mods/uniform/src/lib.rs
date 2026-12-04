@@ -69,6 +69,8 @@ struct State {
     busy: bool,
     /// What you wore before, in clothes mode.
     own: Vec<Item>,
+    /// Your own character, kept aside (hidden) while you play as the officer's model.
+    own_ped: Option<zrox::ScriptHandle>,
 }
 
 fn register(m: &mut Mod) {
@@ -264,8 +266,24 @@ fn put_on(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, u: Uniform) ->
             return Ok(Flow::Continue);
         }
         match mode {
-            Mode::Officer => match g.set_player_model(u.model) {
-                Ok(()) => {}
+            Mode::Officer => match {
+                let mine = me.handle().ok();
+                g.set_player_model(u.model).map(|()| mine)
+            } {
+                Ok(mine) => {
+                    // The game leaves your own character standing next to you: hide it until
+                    // you change back.
+                    let now = g.player().and_then(|p| p.handle()).ok();
+                    if let Some(h) = mine.filter(|&h| Some(h) != now) {
+                        if s.borrow().own_ped.is_none() {
+                            s.borrow_mut().own_ped = Some(h);
+                        }
+                        if let Some(p) = g.ped_from_handle(h) {
+                            game_commands::set_visible(g, &p, false);
+                            game_commands::keep_calm(g, &p, true);
+                        }
+                    }
+                }
                 Err(Error::ModelStreaming) if !give_up => return Ok(Flow::Continue),
                 Err(e) => {
                     zrox::log!("uniform: couldn't play as {}: {e:?}", u.model);
@@ -307,7 +325,11 @@ fn dress(g: &Game<'_>, state: &Rc<RefCell<State>>, items: &[Item]) {
         return;
     }
     let Ok(me) = g.player() else { return failed(g, state, "Couldn't change into uniform.") };
-    let Ok(outfit) = Outfit::new(g) else { return failed(g, state, "Couldn't change into uniform.") };
+    // Start from what the body wears now and put the uniform's pieces over it: a piece that
+    // doesn't take leaves that body's own clothes there, not bare skin.
+    let Ok(outfit) = Outfit::of(g, &me).or_else(|_| Outfit::new(g)) else {
+        return failed(g, state, "Couldn't change into uniform.");
+    };
     let mut missing = 0;
     for &i in items {
         if outfit.add(g, i).is_err() {
@@ -337,6 +359,12 @@ fn dress(g: &Game<'_>, state: &Rc<RefCell<State>>, items: &[Item]) {
 }
 
 fn take_off(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
+    if let Some(h) = state.borrow_mut().own_ped.take() {
+        if let Some(p) = g.ped_from_handle(h) {
+            game_commands::set_visible(g, &p, true);
+            game_commands::keep_calm(g, &p, false);
+        }
+    }
     if g.player_model_changed() {
         g.restore_player_model()?;
     } else if cfg.mode == Mode::Clothes {

@@ -1,7 +1,9 @@
 //! Who you're aiming at, and the DETAIN prompt that shows while you aim at a person.
 //!
 //! The game's own prompts (JACK, LOCAL ...) sit at the bottom right; the DETAIN one goes just
-//! above them, drawn the same way: the word in white capitals and the key in a ring.
+//! above them, drawn the same way: the word in white capitals, the controller button on a white
+//! disc, a thin line under the row. The button is a real one: the game control action set in
+//! `aim_button` (D-pad right by default), read from the controller.
 
 use alloc::format;
 
@@ -19,8 +21,8 @@ pub const AIM_REACH: f32 = 30.0;
 /// when the game's own answer isn't there.
 const AIM_CONE_DEG: f32 = 5.0;
 
-const W: u32 = 300;
-const H: u32 = 56;
+const W: u32 = 320;
+const H: u32 = 60;
 
 /// `GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(int player, Entity* entity)`.
 const GET_ENTITY_PLAYER_IS_FREE_AIMING_AT: u64 = 0xF47C_F152_597E_83EE;
@@ -90,17 +92,51 @@ fn game_target(g: &Game<'_>) -> Option<ScriptHandle> {
     Some(ScriptHandle([out[0], out[1]]))
 }
 
+/// The button the prompt shows, as the game draws its own: a white disc with the button on it.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Glyph {
+    /// D-pad right (the default: `INPUT_CONTEXT`).
+    #[default]
+    DpadRight,
+    /// A face button or shoulder button, by its letters (A, B, X, Y, RB, LB ...).
+    Letters(&'static str),
+}
+
+impl Glyph {
+    pub fn named(s: &str) -> Glyph {
+        match s.trim().to_ascii_uppercase().as_str() {
+            "A" => Glyph::Letters("A"),
+            "B" => Glyph::Letters("B"),
+            "X" => Glyph::Letters("X"),
+            "Y" => Glyph::Letters("Y"),
+            "RB" => Glyph::Letters("RB"),
+            "LB" => Glyph::Letters("LB"),
+            "RT" => Glyph::Letters("RT"),
+            "LT" => Glyph::Letters("LT"),
+            "RS" | "R3" => Glyph::Letters("RS"),
+            "LS" | "L3" => Glyph::Letters("LS"),
+            _ => Glyph::DpadRight,
+        }
+    }
+    fn tag(self) -> &'static str {
+        match self {
+            Glyph::DpadRight => "dr",
+            Glyph::Letters(l) => l,
+        }
+    }
+}
+
 /// The DETAIN prompt: made once, shown while `show`.
 #[derive(Default)]
 pub struct Prompt {
     tex: Option<(RuntimeTexture, u32)>,
     shown: bool,
-    key: &'static str,
+    glyph: Glyph,
 }
 
 impl Prompt {
-    pub fn new(key: &'static str) -> Self {
-        Self { tex: None, shown: false, key }
+    pub fn new(glyph: Glyph) -> Self {
+        Self { tex: None, shown: false, glyph }
     }
 
     pub fn update(&mut self, g: &Game<'_>, show: bool) -> Result<()> {
@@ -108,8 +144,8 @@ impl Prompt {
             if !show {
                 return Ok(());
             }
-            let img = draw(self.key);
-            let name = format!("teneight_detain_prompt_{}", self.key.len());
+            let img = draw(self.glyph);
+            let name = format!("teneight_detain_prompt_{}", self.glyph.tag());
             let tex = g.create_texture(&name, img.width, img.height, &img.rgba)?;
             self.tex = Some((tex, hash(&name)));
         }
@@ -138,50 +174,94 @@ impl Prompt {
     }
 }
 
-/// Bottom right, just above the game's own prompts (in 1920 x 1080 UI units).
+/// Bottom right, in the game's own prompt column, one row above its prompts (JACK, LOCAL ...),
+/// in 1920 x 1080 UI units. The game's rows are about 69 apart, their button discs centred
+/// about 52 in from the right edge.
 fn rect() -> ImageRect {
-    ImageRect { x: 1884.0 - W as f32, y: 856.0, width: W as f32, height: H as f32 }
+    ImageRect { x: 1920.0 - 34.0 - W as f32, y: 851.0, width: W as f32, height: H as f32 }
 }
 
-/// "DETAIN" right-aligned in white with a soft shadow, then the key in a white ring.
-fn draw(key: &str) -> Image {
+/// Like the game's own: "DETAIN" right-aligned in white capitals with a faint shadow, the button
+/// as a white disc with the button drawn dark on it, and the thin line under the row that fades
+/// out to the left.
+fn draw(glyph: Glyph) -> Image {
     let mut img = Image::new(W, H);
-    let ring_r = 20.0f32;
-    let (cx, cy) = (W as f32 - ring_r - 4.0, H as f32 * 0.5);
+    let r = 17.0f32;
+    let (cx, cy) = (W as f32 - r - 2.0, H as f32 * 0.5 - 2.0);
 
     // The word, a shadow first.
     let word = |img: &mut Image, dx: f32, dy: f32, rgb: [u8; 3]| {
-        let mut s = Slot::text(cx - ring_r - 14.0 + dx, cy - 12.0 + dy, 24.0, Style::Bold);
+        let mut s = Slot::text(cx - r - 14.0 + dx, cy - 10.0 + dy, 21.0, Style::Bold);
         s.right = true;
-        s.spacing = 0.06;
+        s.spacing = 0.05;
         card::print(img, &s, "DETAIN", rgb);
     };
-    word(&mut img, 1.5, 1.5, [0, 0, 0]);
-    soften(&mut img, 0.45);
+    word(&mut img, 1.0, 1.0, [0, 0, 0]);
+    soften(&mut img, 0.35);
     word(&mut img, 0.0, 0.0, [255, 255, 255]);
 
-    // The ring: dark inside, white edge.
+    // The divider under the row: white, fading out to the left.
+    let ly = H - 2;
+    let span = 150.0f32;
+    for x in 0..W {
+        let t = ((x as f32 - (W as f32 - span)) / span).clamp(0.0, 1.0);
+        if t <= 0.0 {
+            continue;
+        }
+        let o = ((ly * W + x) * 4) as usize;
+        img.rgba[o..o + 3].copy_from_slice(&[255, 255, 255]);
+        img.rgba[o + 3] = (t * 0.55 * 255.0) as u8;
+    }
+
+    // The disc.
+    let dark = [24u8, 24, 24];
+    disc(&mut img, cx, cy, r, [255, 255, 255], 1.0);
+    match glyph {
+        Glyph::Letters(l) => {
+            let size = if l.len() > 1 { 13.0 } else { 19.0 };
+            let mut k = Slot::text(cx - r, cy - size * 0.5, size, Style::Bold);
+            k.center = true;
+            k.w = r * 2.0;
+            card::print(&mut img, &k, l, dark);
+        }
+        Glyph::DpadRight => {
+            // A plus, the right arm dark and the others grey.
+            let (arm, thick) = (r * 0.62, r * 0.36);
+            let grey = [150u8, 150, 150];
+            rect_fill(&mut img, cx - arm, cy - thick * 0.5, arm * 2.0, thick, grey);
+            rect_fill(&mut img, cx - thick * 0.5, cy - arm, thick, arm * 2.0, grey);
+            rect_fill(&mut img, cx + thick * 0.5, cy - thick * 0.5, arm - thick * 0.5, thick, dark);
+        }
+    }
+    img
+}
+
+fn disc(img: &mut Image, cx: f32, cy: f32, r: f32, rgb: [u8; 3], alpha: f32) {
     for y in 0..H {
         for x in 0..W {
             let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
             let d = crate::math::sqrt(dx * dx + dy * dy);
-            let edge = (ring_r + 0.5 - d).clamp(0.0, 1.0);
+            let edge = (r + 0.5 - d).clamp(0.0, 1.0);
             if edge <= 0.0 {
                 continue;
             }
-            let inner = (ring_r - 2.5 + 0.5 - d).clamp(0.0, 1.0);
             let o = ((y * W + x) * 4) as usize;
-            let (rgb, a) = if inner > 0.0 { ([20u8, 20, 20], 0.55 * inner + (1.0 - inner)) } else { ([255u8, 255, 255], 1.0) };
-            let rgb = if inner > 0.0 && inner < 1.0 { [255u8, 255, 255] } else { rgb };
             img.rgba[o..o + 3].copy_from_slice(&rgb);
-            img.rgba[o + 3] = (a * edge * 255.0) as u8;
+            img.rgba[o + 3] = (alpha * edge * 255.0) as u8;
         }
     }
-    let mut k = Slot::text(cx, cy - 10.0, 20.0, Style::Bold);
-    k.center = true;
-    k.w = ring_r * 2.0;
-    card::print(&mut img, &k, key, [255, 255, 255]);
-    img
+}
+
+fn rect_fill(img: &mut Image, x: f32, y: f32, w: f32, h: f32, rgb: [u8; 3]) {
+    let (x0, y0) = (x.max(0.0) as u32, y.max(0.0) as u32);
+    let (x1, y1) = (((x + w) as u32).min(W), ((y + h) as u32).min(H));
+    for yy in y0..y1 {
+        for xx in x0..x1 {
+            let o = ((yy * W + xx) * 4) as usize;
+            img.rgba[o..o + 3].copy_from_slice(&rgb);
+            img.rgba[o + 3] = 255;
+        }
+    }
 }
 
 /// Scales the alpha of everything drawn so far (for the shadow).

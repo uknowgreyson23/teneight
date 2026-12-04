@@ -193,3 +193,14 @@ pub fn is_arresting(g: &Game<'_>, ped: &Ped<'_>) -> Option<bool> {
     a.handle(h);
     call(g, IS_PED_ARRESTING_ANY_PED, &a, 1, 14, "IS_PED_ARRESTING_ANY_PED").map(|r| r.bool())
 }
+
+/// `SET_ENTITY_VISIBLE(Entity entity, BOOL toggle)` (the NativeDB has it confirmed in the game).
+const SET_ENTITY_VISIBLE: u64 = 0x37B2_7ED0_E86B_4B03;
+
+/// Shows or hides `ped` (still there, just not drawn).
+pub fn set_visible(g: &Game<'_>, ped: &Ped<'_>, on: bool) -> bool {
+    let Ok(h) = ped.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h).bool(on);
+    call(g, SET_ENTITY_VISIBLE, &a, 0, 15, "SET_ENTITY_VISIBLE").is_some()
+}
