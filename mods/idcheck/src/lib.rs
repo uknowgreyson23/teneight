@@ -7,7 +7,7 @@
 //!
 //! Shift+I (`keys.show_badge`) shows your own VCPD ID card in the same spot.
 //!
-//! The cards are pictures in the TenEight folder (`ids\*.bmp`), each with a layout file next to it
+//! The cards are pictures in the ten_eight folder (`ids\*.bmp`), each with a layout file next to it
 //! (`ids\*.toml`) that says where each value is printed. Make-IdCard.ps1 makes them from the
 //! game's own textures. Any 24/32-bit BMP works with a layout of your own; see `[mod]` in
 //! TenEight.IdCheck.toml.
@@ -194,7 +194,7 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
         let kind = if who.out_of_state { Kind::Liberty } else { Kind::Leonida };
         match template(g, cfg, &mut st, kind) {
             Some(t) => fill(t, cfg, |key| person::field(&who, key)),
-            None => return g.notify("No ID card picture: see TenEight\\README.txt (ids folder)."),
+            None => return g.notify("No ID card picture: see README.txt in mods\\ten_eight (ids folder)."),
         }
     };
     let record = cfg.record_check.then(|| panel::record(&who, today, g.clock()));
@@ -246,7 +246,7 @@ fn badge(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<(
                 }
                 img
             }
-            None => return g.notify("No VCPD ID picture: see TenEight\\README.txt (ids folder)."),
+            None => return g.notify("No VCPD ID picture: see README.txt in mods\\ten_eight (ids folder)."),
         }
     };
     show(g, cfg, state, Showing::Badge, &card, None)
@@ -299,7 +299,7 @@ fn on_duty(g: &Game<'_>) -> bool {
     }
 }
 
-/// The card of `kind`, read from the TenEight folder the first time it's wanted.
+/// The card of `kind`, read from the ten_eight folder the first time it's wanted.
 fn template<'s>(g: &Game<'_>, cfg: &Config, st: &'s mut State, kind: Kind) -> Option<&'s Template> {
     let i = kind as usize;
     if let Loaded::NotYet = st.templates[i] {
@@ -318,9 +318,9 @@ fn template<'s>(g: &Game<'_>, cfg: &Config, st: &'s mut State, kind: Kind) -> Op
 }
 
 fn load_template(g: &Game<'_>, (card, layout): &(String, String)) -> core::result::Result<Template, String> {
-    let bytes = g.read_mod_file(card).map_err(|_| format!("{card} not found in the TenEight folder"))?;
+    let bytes = g.read_mod_file(card).map_err(|_| format!("{card} not found in mods\\ten_eight"))?;
     let img = card::read_bmp(&bytes).ok_or_else(|| format!("{card} is not a 24- or 32-bit uncompressed BMP"))?;
-    let text = g.read_mod_text(layout).map_err(|_| format!("{layout} not found in the TenEight folder"))?;
+    let text = g.read_mod_text(layout).map_err(|_| format!("{layout} not found in mods\\ten_eight"))?;
     let slots = card::read_layout(&text);
     if slots.is_empty() {
         return Err(format!("{layout} has no fields"));

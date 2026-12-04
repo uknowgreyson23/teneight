@@ -12,7 +12,7 @@ listen in or ask them things. Module names are the crate names below.
 | `teneight.dressed` | teneight-uniform | true if the uniform went on, false if it couldn't |
 | `teneight.undressed` | teneight-uniform | (none) |
 | `teneight.patrol_car` | teneight-patrol | the car's name |
-| `teneight.id_checked` | TenEight (ID check) | full name, `valid` / `EXPIRED` / `SUSPENDED`, what the warrant is for (empty if none) |
+| `teneight.id_checked` | ten_eight (ID check) | full name, `valid` / `EXPIRED` / `SUSPENDED`, what the warrant is for (empty if none) |
 | `teneight.stopped` | teneight-detain | (none) |
 | `teneight.ran` | teneight-detain | (none) |
 | `teneight.detained` | teneight-detain | (none) |
@@ -46,6 +46,6 @@ let on = g.call_export("teneight-duty", "on_duty", &Args::new())?.bool(0).unwrap
 ## Settings and keys
 
 Each part reads `[keys]` and `[mod]` from its `TenEight.<Part>.toml` next to the .asi (the
-launcher passes them in). The ID check reads its card files from `<game folder>\mods\TenEight\`
-(its crate is named `TenEight` for that reason). The uniform is kept in
+launcher passes them in). The ID check reads its card files from `<game folder>\mods\ten_eight\`
+(its crate is named `ten_eight` for that reason). The uniform is kept in
 `<game folder>\mods\teneight-uniform\store.txt`.

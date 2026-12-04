@@ -416,12 +416,19 @@ dependencies = [
 
 [[package]]
 name = "teneight-launcher"
-version = "0.0.6"
+version = "0.1.0"
 dependencies = [
  "windows-sys",
  "zrox-layout",
  "zrox-patch",
  "zrox-rt",
+]
+
+[[package]]
+name = "teneight-setup"
+version = "0.1.0"
+dependencies = [
+ "windows-sys",
 ]
 
 [[package]]
@@ -548,18 +555,18 @@ dependencies = [
 
 [[package]]
 name = "zrox"
-version = "0.0.6"
+version = "0.1.0"
 dependencies = [
  "zrox-rt",
 ]
 
 [[package]]
 name = "zrox-layout"
-version = "0.0.6"
+version = "0.1.0"
 
 [[package]]
 name = "zrox-patch"
-version = "0.0.6"
+version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom",
@@ -574,7 +581,7 @@ dependencies = [
 
 [[package]]
 name = "zrox-rt"
-version = "0.0.6"
+version = "0.1.0"
 dependencies = [
  "libm",
  "zrox-layout",

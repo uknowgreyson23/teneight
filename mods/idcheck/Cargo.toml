@@ -1,9 +1,9 @@
 ﻿[package]
 # The package name is the mod's folder under <game>\mods (Z-ROX reads its files from there), so it
-# matches the TenEight folder rather than the usual lower-case crate name.
-name = "TenEight"
+# matches the ten_eight folder TenEight Setup installs into.
+name = "ten_eight"
 description = "TenEight: ask for ID (shows the person's driver license)."
-version = "0.0.6"
+version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false

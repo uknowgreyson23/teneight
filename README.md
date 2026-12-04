@@ -6,7 +6,7 @@ them, call backup.
 
 10-8 is radio code for "in service". Up to v0.0.3 this was called Badge305.
 
-**Status: v0.0.6, early.** What's in it:
+**Status: v0.1.0, early.** What's in it:
 
 | Part | Key | What it does |
 | --- | --- | --- |
@@ -77,18 +77,29 @@ TenEight doesn't touch game files or saves. Everything happens in memory while t
 
 ## Install
 
-Download `TenEight-v0.0.6.zip` from the releases and extract the `TenEight` folder to
-`<game folder>\mods\TenEight\`. If you had Badge305, delete `mods\Badge305`. Start the game, load
-into the story, run `TenEight.exe` and click **Go On Duty**.
+Download `TenEight-Setup-v0.1.0.exe` from the releases and run it. It finds the game (or you
+point it there), makes the mods folder if there isn't one or lets you pick it, and puts TenEight
+in `<game folder>\mods\ten_eight\`. It can also make the desktop and Start menu shortcuts, and
+your ID cards if you've exported the card textures. An older TenEight in `mods\TenEight` is moved
+over with your settings, cards and signature. To take it out again, use Settings > Apps >
+Installed apps.
+
+![TenEight Setup](docs/screenshots/setup.png)
+
+Without setup: extract the `ten_eight` folder from `TenEight-v0.1.0.zip` into
+`<game folder>\mods\`.
+
+Then start the game, load into the story, run `TenEight.exe` and click **Go on duty**.
 
 ## Building
 
-Needs Rust (stable, MSVC toolchain) with the `x86_64-pc-windows-msvc` target. The launcher's
-icon and version details need `rc.exe` from the Windows SDK (it builds without them otherwise).
+Needs Rust (stable, MSVC toolchain) with the `x86_64-pc-windows-msvc` target. The icons, version
+details and setup's manifest need `rc.exe` from the Windows SDK (it builds without them
+otherwise).
 
 ```powershell
-.\build.ps1            # builds into dist\TenEight and dist\TenEight-v<version>.zip
-.\build.ps1 -Install   # and copies it into C:\Games\GTA6\Grand Theft Auto VI\mods\TenEight
+.\build.ps1            # dist\ten_eight, dist\TenEight-v<version>.zip and dist\TenEight-Setup-v<version>.exe
+.\build.ps1 -Install   # and installs it with setup (quietly) into C:\Games\GTA6\Grand Theft Auto VI
 ```
 
 Layout:
@@ -96,6 +107,7 @@ Layout:
 | Path | What |
 | --- | --- |
 | `launcher/` | TenEight.exe (Win32 window, links and hooks the mods into the running game); `res/teneight.ico` |
+| `setup/` | TenEight-Setup.exe, the install wizard; `build.rs` packs `dist\ten_eight` into it |
 | `mods/duty/` | TenEight.Duty.asi |
 | `mods/uniform/` | TenEight.Uniform.asi |
 | `mods/loadout/` | TenEight.Loadout.asi |

@@ -10,25 +10,25 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "teneight-uniform"
-version = "0.0.6"
+version = "0.1.0"
 dependencies = [
  "zrox",
 ]
 
 [[package]]
 name = "zrox"
-version = "0.0.6"
+version = "0.1.0"
 dependencies = [
  "zrox-rt",
 ]
 
 [[package]]
 name = "zrox-layout"
-version = "0.0.6"
+version = "0.1.0"
 
 [[package]]
 name = "zrox-rt"
-version = "0.0.6"
+version = "0.1.0"
 dependencies = [
  "libm",
  "zrox-layout",

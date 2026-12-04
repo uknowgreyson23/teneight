@@ -2,32 +2,25 @@
 //! rank, badge number, and your signature, drawn with the mouse), your VCPD ID card on the right
 //! as the game will show it, and the button that puts you on duty. What you fill in is saved when
 //! you go on duty or close the window.
-//!
-//! Everything is drawn by hand into one buffer per paint (GDI for the text, the ID check's own
-//! code for the card and the ink), so it doesn't flicker and the card matches the game's.
 
 use std::cell::RefCell;
-use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
-    BeginPaint, BitBlt, CreateCompatibleDC, CreateDIBSection, CreateFontW, CreateSolidBrush, DeleteDC, DeleteObject,
-    DrawTextW, EndPaint, FillRect, GdiFlush, InvalidateRect, SelectObject, SetBkColor, SetBkMode, SetTextCharacterExtra,
-    SetTextColor, UpdateWindow, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS,
-    DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS, DT_CENTER, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_SINGLELINE, DT_VCENTER,
-    DT_WORDBREAK, HBRUSH, HDC, HFONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, SRCCOPY, TRANSPARENT,
+    CreateSolidBrush, DeleteObject, InvalidateRect, SetBkColor, SetBkMode, SetTextColor, UpdateWindow, DT_CENTER, DT_LEFT,
+    DT_RIGHT, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, HBRUSH, HDC, HFONT, TRANSPARENT,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Controls::{DRAWITEMSTRUCT, ODS_SELECTED};
-use windows_sys::Win32::UI::HiDpi::{GetDpiForSystem, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_SYSTEM_AWARE};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, SetFocus};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use crate::card::{self, Image, Slot};
 use crate::profile::{self, Officer};
+use crate::sheet::*;
 use crate::{inject, kit, picture, present, sign};
 
 const ID_DUTY: usize = 101;
@@ -39,40 +32,9 @@ const WM_STATUS: u32 = WM_APP + 1;
 const EN_CHANGED: usize = 0x0300;
 const EM_LIMIT: u32 = 0x00C5;
 
-// The sheet's colours: a navy band with a gold rule, paper, ink.
-const NAVY: u32 = rgb(22, 33, 58);
-const NAVY_DOWN: u32 = rgb(12, 20, 38);
-const GOLD: u32 = rgb(200, 162, 74);
-const CREAM: u32 = rgb(240, 233, 214);
-const BAND_DIM: u32 = rgb(150, 162, 190);
-const PAPER: u32 = rgb(242, 238, 227);
-const SHEET: u32 = rgb(251, 249, 243);
-const INK: u32 = rgb(29, 36, 51);
-const MUTED: u32 = rgb(112, 104, 88);
-const FAINT: u32 = rgb(178, 170, 152);
-const RULE: u32 = rgb(206, 198, 180);
-const LINE: u32 = rgb(92, 88, 80);
-const RED: u32 = rgb(178, 38, 30);
-
 /// The card's ink and the signature's pen (as TenEight.IdCheck's defaults).
 const CARD_INK: [u8; 3] = [42, 42, 46];
 const PEN: [u8; 3] = [31, 37, 56];
-
-const HEAD: &str = "Bahnschrift";
-const BODY: &str = "Segoe UI";
-
-/// A rectangle in 96-dpi pixels; `px` scales it for the screen.
-#[derive(Clone, Copy)]
-struct R {
-    l: i32,
-    t: i32,
-    r: i32,
-    b: i32,
-}
-
-const fn r(l: i32, t: i32, r: i32, b: i32) -> R {
-    R { l, t, r, b }
-}
 
 const W: i32 = 820;
 const H: i32 = 528;
@@ -90,8 +52,6 @@ static STATUS_TEXT: Mutex<String> = Mutex::new(String::new());
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static BUSY: AtomicBool = AtomicBool::new(false);
 static DONE: AtomicBool = AtomicBool::new(false);
-/// Screen pixels per 96-dpi pixel, as f32 bits.
-static SCALE: AtomicU32 = AtomicU32::new(0x3F80_0000);
 
 type Template = (Image, Vec<(String, Slot)>);
 
@@ -118,26 +78,6 @@ fn with<T>(f: impl FnOnce(&mut Ui) -> T) -> Option<T> {
     UI.with(|u| u.try_borrow_mut().ok()?.as_mut().map(f))
 }
 
-const fn rgb(r: u8, g: u8, b: u8) -> u32 {
-    r as u32 | (g as u32) << 8 | (b as u32) << 16
-}
-
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(Some(0)).collect()
-}
-
-fn scale() -> f32 {
-    f32::from_bits(SCALE.load(Ordering::Relaxed))
-}
-
-fn sc(v: i32) -> i32 {
-    (v as f32 * scale()).round() as i32
-}
-
-fn px(a: R) -> RECT {
-    RECT { left: sc(a.l), top: sc(a.t), right: sc(a.r), bottom: sc(a.b) }
-}
-
 fn window() -> HWND {
     WINDOW.load(Ordering::Relaxed) as HWND
 }
@@ -152,11 +92,8 @@ fn status(text: &str) {
 }
 
 pub fn run() {
+    init_scale();
     unsafe {
-        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
-        let dpi = GetDpiForSystem().max(96);
-        SCALE.store((dpi as f32 / 96.0).to_bits(), Ordering::Relaxed);
-
         let instance = GetModuleHandleW(std::ptr::null());
         let class = wide("TenEightLauncher");
         let wc = WNDCLASSW {
@@ -192,13 +129,13 @@ pub fn run() {
         );
         WINDOW.store(hwnd as isize, Ordering::Relaxed);
 
-        let button = |id: usize, at: R, tab: bool| {
+        let child = |class: &str, style: u32, id: usize, at: R| {
             let a = px(at);
             CreateWindowExW(
                 0,
-                wide("BUTTON").as_ptr(),
+                wide(class).as_ptr(),
                 std::ptr::null(),
-                WS_CHILD | WS_VISIBLE | BS_OWNERDRAW as u32 | if tab { WS_TABSTOP } else { 0 },
+                WS_CHILD | WS_VISIBLE | style,
                 a.left,
                 a.top,
                 a.right - a.left,
@@ -214,27 +151,14 @@ pub fn run() {
         for (i, f) in fields.iter_mut().enumerate() {
             let y = ROW0 + i as i32 * ROW_STEP;
             let right = if i == 3 { 300 } else { COL_R };
-            let a = px(r(FIELD_X, y + 2, right, y + 26));
-            *f = CreateWindowExW(
-                0,
-                wide("EDIT").as_ptr(),
-                std::ptr::null(),
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL as u32,
-                a.left,
-                a.top,
-                a.right - a.left,
-                a.bottom - a.top,
-                hwnd,
-                (ID_FIELD + i) as _,
-                instance,
-                std::ptr::null(),
-            );
+            *f = child("EDIT", WS_TABSTOP | ES_AUTOHSCROLL as u32, ID_FIELD + i, r(FIELD_X, y + 2, right, y + 26));
             SendMessageW(*f, WM_SETFONT, field_font as usize, 0);
             SendMessageW(*f, EM_LIMIT, if i == 3 { 14 } else { 28 }, 0);
         }
-        button(ID_NEW_BADGE, r(312, ROW0 + 3 * ROW_STEP + 2, COL_R, ROW0 + 3 * ROW_STEP + 26), false);
-        button(ID_CLEAR, r(PAD.l, PAD.b + 6, PAD.l + 120, PAD.b + 28), false);
-        button(ID_DUTY, BUTTON, true);
+        let owner = BS_OWNERDRAW as u32;
+        child("BUTTON", owner, ID_NEW_BADGE, r(312, ROW0 + 3 * ROW_STEP + 2, COL_R, ROW0 + 3 * ROW_STEP + 26));
+        child("BUTTON", owner, ID_CLEAR, r(PAD.l, PAD.b + 6, PAD.l + 120, PAD.b + 28));
+        child("BUTTON", owner | WS_TABSTOP, ID_DUTY, BUTTON);
 
         let me = profile::load();
         UI.with(|u| {
@@ -256,12 +180,12 @@ pub fn run() {
         status(if kit::game_dir().is_some() {
             "Fill in your details, start the game, then go on duty."
         } else {
-            "Put this folder in <game folder>\\mods\\TenEight."
+            "TenEight isn't in the game's mods folder. Run TenEight Setup to put it there."
         });
         ShowWindow(hwnd, SW_SHOW);
         UpdateWindow(hwnd);
         if me.first.is_empty() {
-            windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus(fields[0]);
+            SetFocus(fields[0]);
         }
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
@@ -343,79 +267,17 @@ fn invalidate(a: R) {
     unsafe { InvalidateRect(window(), &rc, 0) };
 }
 
-fn font(face: &str, size: i32, weight: i32, underline: bool) -> HFONT {
-    let face = wide(face);
-    unsafe {
-        CreateFontW(
-            -sc(size),
-            0,
-            0,
-            0,
-            weight,
-            0,
-            underline as u32,
-            0,
-            DEFAULT_CHARSET as u32,
-            OUT_DEFAULT_PRECIS as u32,
-            CLIP_DEFAULT_PRECIS as u32,
-            CLEARTYPE_QUALITY as u32,
-            DEFAULT_PITCH as u32,
-            face.as_ptr(),
-        )
-    }
-}
-
-/// Text in rect `at` (screen pixels), `size` in 96-dpi pixels, `spacing` extra between letters.
-#[allow(clippy::too_many_arguments)]
-unsafe fn text(dc: HDC, s: &str, mut at: RECT, face: &str, size: i32, weight: i32, color: u32, flags: u32, spacing: i32, underline: bool) {
-    let f = font(face, size, weight, underline);
-    let old = SelectObject(dc, f as _);
-    SetTextColor(dc, color);
-    SetTextCharacterExtra(dc, sc(spacing));
-    let w: Vec<u16> = s.encode_utf16().collect();
-    DrawTextW(dc, w.as_ptr(), w.len() as i32, &mut at, flags | DT_NOPREFIX);
-    SetTextCharacterExtra(dc, 0);
-    SelectObject(dc, old);
-    DeleteObject(f as _);
-}
-
-unsafe fn fill(dc: HDC, rc: &RECT, color: u32) {
-    let b: HBRUSH = CreateSolidBrush(color);
-    FillRect(dc, rc, b);
-    DeleteObject(b as _);
-}
-
-/// A frame `t` screen pixels thick just inside `rc`.
-unsafe fn frame(dc: HDC, rc: &RECT, t: i32, color: u32) {
-    let RECT { left: l, top: tp, right: rt, bottom: b } = *rc;
-    fill(dc, &RECT { left: l, top: tp, right: rt, bottom: tp + t }, color);
-    fill(dc, &RECT { left: l, top: b - t, right: rt, bottom: b }, color);
-    fill(dc, &RECT { left: l, top: tp, right: l + t, bottom: b }, color);
-    fill(dc, &RECT { left: rt - t, top: tp, right: rt, bottom: b }, color);
-}
-
-/// A small spaced-out heading over a part of the sheet.
-unsafe fn heading(dc: HDC, s: &str, x: i32, y: i32, color: u32) {
-    text(dc, s, px(r(x, y, x + 380, y + 18)), HEAD, 13, 600, color, DT_LEFT | DT_SINGLELINE, 2, false);
-}
-
 /// The sheet: everything but the ink and the card.
 unsafe fn draw_sheet(dc: HDC) {
     let has_sig = with(|u| !u.strokes.is_empty()).unwrap_or(true);
     let has_card = with(|u| u.template.is_some()).unwrap_or(true);
-
-    fill(dc, &px(r(0, 0, W, BAND)), NAVY);
-    fill(dc, &px(r(0, BAND, W, BAND + 3)), GOLD);
-    fill(dc, &px(r(0, BAND + 3, W, H)), PAPER);
-    heading(dc, "VICE CITY POLICE DEPARTMENT", 28, 20, GOLD);
-    text(dc, "Patrol sign-in", px(r(26, 38, 520, 80)), HEAD, 32, 600, CREAM, DT_LEFT | DT_SINGLELINE, 0, false);
-    text(dc, "TenEight", px(r(520, 24, 792, 48)), HEAD, 20, 600, CREAM, DT_RIGHT | DT_SINGLELINE, 0, false);
-    text(dc, concat!("v", env!("CARGO_PKG_VERSION"), "   10-8 means in service"), px(r(420, 52, 792, 70)), BODY, 13, 400, BAND_DIM, DT_RIGHT | DT_SINGLELINE, 0, false);
+    band(dc, W, BAND, H, "Patrol sign-in", concat!("v", env!("CARGO_PKG_VERSION"), "   10-8 means in service"));
 
     heading(dc, "OFFICER", 28, 108, MUTED);
-    for (i, label) in ["First name", "Last name", "Rank", "Badge no."].iter().enumerate() {
+    let label = ty(BODY, 15, 400, MUTED, DT_LEFT | DT_SINGLELINE);
+    for (i, name) in ["First name", "Last name", "Rank", "Badge no."].iter().enumerate() {
         let y = ROW0 + i as i32 * ROW_STEP;
-        text(dc, label, px(r(28, y + 5, FIELD_X, y + 26)), BODY, 15, 400, MUTED, DT_LEFT | DT_SINGLELINE, 0, false);
+        text(dc, name, px(r(28, y + 5, FIELD_X, y + 26)), label);
         let right = if i == 3 { 300 } else { COL_R };
         fill(dc, &px(r(FIELD_X, y + 28, right, y + 29)), LINE);
     }
@@ -431,9 +293,10 @@ unsafe fn draw_sheet(dc: HDC) {
         fill(dc, &px(r(x, base, (x + 6).min(PAD.r - 18), base + 1)), FAINT);
         x += 10;
     }
-    text(dc, "x", px(r(PAD.l + 14, base - 22, PAD.l + 34, base)), BODY, 18, 400, MUTED, DT_LEFT | DT_SINGLELINE, 0, false);
+    text(dc, "x", px(r(PAD.l + 14, base - 22, PAD.l + 34, base)), ty(BODY, 18, 400, MUTED, DT_LEFT | DT_SINGLELINE));
     if !has_sig {
-        text(dc, "Sign here with the mouse", px(r(PAD.l, PAD.t + 18, PAD.r, PAD.t + 40)), BODY, 14, 400, FAINT, DT_CENTER | DT_SINGLELINE, 0, false);
+        let hint = ty(BODY, 14, 400, FAINT, DT_CENTER | DT_SINGLELINE);
+        text(dc, "Sign here with the mouse", px(r(PAD.l, PAD.t + 18, PAD.r, PAD.t + 40)), hint);
     }
 
     heading(dc, "YOUR ID CARD", CARD.l, 108, MUTED);
@@ -443,12 +306,13 @@ unsafe fn draw_sheet(dc: HDC) {
         frame(dc, &c, sc(1).max(1), RULE);
         let inner = px(r(CARD.l + 24, CARD.t + 66, CARD.r - 24, CARD.b - 20));
         let msg = "Your VCPD ID shows up here once ids\\vcpd_id.bmp is made. README.txt, \"The ID cards\", says how.";
-        text(dc, msg, inner, BODY, 14, 400, MUTED, DT_CENTER | DT_WORDBREAK, 0, false);
+        text(dc, msg, inner, ty(BODY, 14, 400, MUTED, DT_CENTER | DT_WORDBREAK));
     }
-    text(dc, "In the game, Shift+I shows this card.", px(r(CARD.l, CARD.b + 10, CARD.r, CARD.b + 30)), BODY, 13, 400, MUTED, DT_CENTER | DT_SINGLELINE, 0, false);
+    let caption = ty(BODY, 13, 400, MUTED, DT_CENTER | DT_SINGLELINE);
+    text(dc, "In the game, Shift+I shows this card.", px(r(CARD.l, CARD.b + 10, CARD.r, CARD.b + 30)), caption);
 
     let line = STATUS_TEXT.lock().unwrap().clone();
-    text(dc, &line, px(STATUS), BODY, 14, 400, INK, DT_LEFT | DT_WORDBREAK, 0, false);
+    text(dc, &line, px(STATUS), ty(BODY, 14, 400, INK, DT_LEFT | DT_WORDBREAK));
 }
 
 /// The ink on the pad and the card, straight into the buffer.
@@ -470,34 +334,6 @@ fn draw_pixels(buf: &mut [u8], w: i32, h: i32) {
     });
 }
 
-unsafe fn paint(hwnd: HWND) {
-    let mut ps: PAINTSTRUCT = std::mem::zeroed();
-    let dc = BeginPaint(hwnd, &mut ps);
-    let (w, h) = (sc(W), sc(H));
-    let mem = CreateCompatibleDC(dc);
-    let mut bmi: BITMAPINFO = std::mem::zeroed();
-    bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
-    bmi.bmiHeader.biWidth = w;
-    bmi.bmiHeader.biHeight = -h;
-    bmi.bmiHeader.biPlanes = 1;
-    bmi.bmiHeader.biBitCount = 32;
-    bmi.bmiHeader.biCompression = BI_RGB;
-    let mut bits: *mut c_void = std::ptr::null_mut();
-    let bmp = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
-    if !bmp.is_null() && !bits.is_null() {
-        let old = SelectObject(mem, bmp as _);
-        SetBkMode(mem, TRANSPARENT as i32);
-        draw_sheet(mem);
-        GdiFlush();
-        draw_pixels(std::slice::from_raw_parts_mut(bits as *mut u8, (w * h * 4) as usize), w, h);
-        BitBlt(dc, 0, 0, w, h, mem, 0, 0, SRCCOPY);
-        SelectObject(mem, old);
-        DeleteObject(bmp as _);
-    }
-    DeleteDC(mem);
-    EndPaint(hwnd, &ps);
-}
-
 /// Where the mouse is on the pad, in 96-dpi pixels from its corner (kept inside it).
 fn on_pad(lp: LPARAM) -> (f32, f32, bool) {
     let (mx, my) = ((lp & 0xFFFF) as i16 as f32, ((lp >> 16) & 0xFFFF) as i16 as f32);
@@ -517,19 +353,20 @@ unsafe fn draw_button(di: &DRAWITEMSTRUCT) {
         ID_DUTY => {
             let pad = sc(20);
             let inner = RECT { left: rc.left + pad, right: rc.right - pad, ..rc };
+            let one = DT_VCENTER | DT_SINGLELINE;
             if DONE.load(Ordering::Relaxed) {
                 // Stamped on the sheet.
                 fill(dc, &rc, PAPER);
                 frame(dc, &rc, sc(2).max(2), RED);
-                text(dc, "10-8   IN SERVICE", rc, HEAD, 24, 700, RED, DT_CENTER | DT_VCENTER | DT_SINGLELINE, 2, false);
+                text(dc, "10-8   IN SERVICE", rc, Type { spacing: 2, ..ty(HEAD, 24, 700, RED, DT_CENTER | one) });
             } else if BUSY.load(Ordering::Relaxed) {
-                fill(dc, &rc, rgb(58, 70, 96));
-                text(dc, "Linking into the game...", inner, HEAD, 20, 600, CREAM, DT_LEFT | DT_VCENTER | DT_SINGLELINE, 0, false);
+                fill(dc, &rc, NAVY_BUSY);
+                text(dc, "Linking into the game...", inner, ty(HEAD, 20, 600, CREAM, DT_LEFT | one));
             } else {
                 fill(dc, &rc, if pressed { NAVY_DOWN } else { NAVY });
                 fill(dc, &RECT { right: rc.left + sc(4), ..rc }, GOLD);
-                text(dc, "Go on duty", inner, HEAD, 22, 600, CREAM, DT_LEFT | DT_VCENTER | DT_SINGLELINE, 0, false);
-                text(dc, "10-8", inner, HEAD, 18, 600, GOLD, DT_RIGHT | DT_VCENTER | DT_SINGLELINE, 0, false);
+                text(dc, "Go on duty", inner, ty(HEAD, 22, 600, CREAM, DT_LEFT | one));
+                text(dc, "10-8", inner, ty(HEAD, 18, 600, GOLD, DT_RIGHT | one));
             }
         }
         id => {
@@ -540,7 +377,7 @@ unsafe fn draw_button(di: &DRAWITEMSTRUCT) {
                 ("New number", true)
             };
             let color = if !live { FAINT } else if pressed { INK } else { NAVY };
-            text(dc, label, rc, BODY, 14, 400, color, DT_LEFT | DT_VCENTER | DT_SINGLELINE, 0, live);
+            text(dc, label, rc, Type { underline: live, ..ty(BODY, 14, 400, color, DT_LEFT | DT_VCENTER | DT_SINGLELINE) });
         }
     }
 }
@@ -548,7 +385,7 @@ unsafe fn draw_button(di: &DRAWITEMSTRUCT) {
 unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_PAINT => {
-            paint(hwnd);
+            paint(hwnd, W, H, |dc| draw_sheet(dc), draw_pixels);
             0
         }
         WM_ERASEBKGND => 1,
@@ -571,9 +408,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                     u.strokes.push(vec![(x, y)]);
                 });
                 invalidate(PAD);
-                if let Some(b) = clear_button() {
-                    InvalidateRect(b, std::ptr::null(), 0);
-                }
+                redraw(ID_CLEAR);
             }
             0
         }
@@ -630,9 +465,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                     with(|u| u.strokes.clear());
                     rebuild();
                     invalidate(PAD);
-                    if let Some(b) = clear_button() {
-                        InvalidateRect(b, std::ptr::null(), 0);
-                    }
+                    redraw(ID_CLEAR);
                 }
                 _ if (ID_FIELD..ID_FIELD + 4).contains(&id) && code == EN_CHANGED => rebuild(),
                 _ => {}
@@ -641,9 +474,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
         }
         WM_STATUS => {
             invalidate(STATUS);
-            if let Some(b) = duty_button() {
-                InvalidateRect(b, std::ptr::null(), 0);
-            }
+            redraw(ID_DUTY);
             0
         }
         WM_CLOSE => {
@@ -662,14 +493,14 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
     }
 }
 
-fn clear_button() -> Option<HWND> {
-    let b = unsafe { GetDlgItem(window(), ID_CLEAR as i32) };
-    (!b.is_null()).then_some(b)
-}
-
-fn duty_button() -> Option<HWND> {
-    let b = unsafe { GetDlgItem(window(), ID_DUTY as i32) };
-    (!b.is_null()).then_some(b)
+/// Draws one of the buttons again.
+fn redraw(id: usize) {
+    unsafe {
+        let b = GetDlgItem(window(), id as i32);
+        if !b.is_null() {
+            InvalidateRect(b, std::ptr::null(), 0);
+        }
+    }
 }
 
 /// The button's work, off the window thread.

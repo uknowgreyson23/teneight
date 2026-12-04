@@ -7,7 +7,7 @@
 //!   game_scarlett_master.exe
 //!   mods\
 //!     some_other_mod.dll        linked too, so it keeps running
-//!     TenEight\
+//!     ten_eight\                where TenEight Setup puts it
 //!       TenEight.exe
 //!       TenEight.Duty.asi
 //!       TenEight.Loadout.asi
@@ -29,7 +29,7 @@ pub fn home() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// The game folder, if we're where we belong (`<game>\mods\TenEight`).
+/// The game folder, if we're in a folder of the game's mods folder (`<game>\mods\ten_eight`).
 pub fn game_dir() -> Option<PathBuf> {
     let home = home();
     let mods = home.parent()?;

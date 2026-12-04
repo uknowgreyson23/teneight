@@ -21,6 +21,8 @@ mod kit;
 #[cfg(windows)]
 mod picture;
 mod profile;
+#[cfg(windows)]
+mod sheet;
 
 // TenEight.IdCheck's card drawing, so the card in the window is the card in the game.
 #[allow(dead_code)]

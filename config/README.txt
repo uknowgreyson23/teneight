@@ -1,19 +1,27 @@
-TenEight v0.0.6
+TenEight v0.1.0
 ===============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
 runtime such as VIctory or Darner). 10-8 is radio code for "in service".
 
-Up to v0.0.3 this was called Badge305. If you had it, delete the old mods\Badge305 folder.
+Up to v0.0.3 this was called Badge305. Setup removes the old mods\Badge305 folder; by hand,
+delete it yourself.
 
 
 Install
 -------
-Copy this whole TenEight folder to:
+The easy way: run TenEight-Setup-v0.1.0.exe (from the same releases page). It finds the game,
+makes the mods folder if there isn't one, puts TenEight in <game folder>\mods\ten_eight\, and
+can make shortcuts and your ID cards. Remove it again from Settings > Apps > Installed apps.
 
-    <game folder>\mods\TenEight\
+By hand: copy this whole ten_eight folder to
+
+    <game folder>\mods\ten_eight\
 
 so that TenEight.exe ends up next to the .asi files, two folders below game_scarlett_master.exe.
+If you had TenEight in mods\TenEight before (v0.0.4 to v0.0.6), move your .toml files,
+signature.txt, store.txt and the ids folder over, then delete mods\TenEight. Setup does this for
+you.
 
 
 Play
@@ -100,6 +108,7 @@ TenEight.*.toml         the settings and keys of each part
 CHANGELOG.txt           what changed in each version
 VERSION.txt             which version this is
 signature.txt           your signature, once you have drawn one in TenEight.exe
+TenEight Setup.exe      takes TenEight out again (when setup installed it)
 ids\Make-IdCard.ps1     makes the ID cards from your game's textures
 
 

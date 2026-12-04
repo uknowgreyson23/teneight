@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.1.0
+
+- **TenEight Setup** (`TenEight-Setup-v0.1.0.exe`): a setup wizard with everything inside. It
+  finds the game (or you point it there), makes the mods folder for you or lets you pick it, and
+  installs TenEight into `<game folder>\mods\ten_eight\`. Extras: desktop and Start menu
+  shortcuts, and making your ID cards from a folder of exported textures. It shows up in
+  Installed apps, where you can remove it again (keeping your settings, signature and cards if
+  you like).
+- **New folder**: TenEight now lives in `mods\ten_eight` instead of `mods\TenEight`. Setup moves
+  an older install over with your settings, ID cards, signature and made-up officer, and removes
+  the old folder (and `mods\Badge305`, if it's still there).
+- The release zip's folder is `ten_eight` too, so extracting it into `mods\` puts it in the
+  right place.
+
 ## v0.0.6
 
 - **The launcher is a patrol sign-in sheet now.** Fill in your first and last name, rank and

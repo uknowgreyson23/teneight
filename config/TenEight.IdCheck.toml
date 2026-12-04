@@ -40,7 +40,7 @@ only_on_duty = true
 
 # Your own ID card (Shift+I). TenEight.exe fills these in (and saves your signature in
 # signature.txt). Left empty, a name and badge number are made up the first time and
-# kept (mods\TenEight\store.txt).
+# kept (in store.txt, next to this file).
 officer_name = ""
 officer_rank = "Police Officer"
 badge_number = ""

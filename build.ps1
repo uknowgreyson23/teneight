@@ -1,17 +1,19 @@
-# Builds TenEight and puts a ready-to-copy folder in dist\TenEight (and the release zip next to it).
+# Builds TenEight: a ready-to-copy folder in dist\ten_eight, the release zip, and the setup
+# program with all of it packed inside (dist\TenEight-Setup-v<version>.exe).
 #   .\build.ps1              build everything
-#   .\build.ps1 -Install     also copy it into the game's mods folder (-Game to pick the game folder)
+#   .\build.ps1 -Install     also install it into the game, the way setup does (-Game to pick the
+#                            game folder): into mods\ten_eight, moving an older mods\TenEight over
 #
-# local\ids (not in the repository) holds the ID card made from your own game files with
-# tools\Make-IdCard.ps1; -Install copies it into the game's mods folder too. It never goes into
-# dist or the zip.
+# local\ids (not in the repository) holds the ID cards made from your own game files with
+# tools\Make-IdCard.ps1; -Install copies them into the game's mods folder too. They never go into
+# dist, the zip or the setup.
 param(
     [switch]$Install,
     [string]$Game = 'C:\Games\GTA6\Grand Theft Auto VI'
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$out = Join-Path $root 'dist\TenEight'
+$out = Join-Path $root 'dist\ten_eight'
 $version = 'v' + (Select-String (Join-Path $root 'Cargo.toml') -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 
 # Folder under mods\, crate's DLL name, the name it ships as.
@@ -53,23 +55,32 @@ Set-Content -Path (Join-Path $out 'VERSION.txt') -Value "TenEight $version" -Enc
 $zip = Join-Path $root "dist\TenEight-$version.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path $out -DestinationPath $zip
-Write-Host "Built $version`: $out and $zip"
+
+# The setup program, with everything in dist\ten_eight packed into it.
+Push-Location $root
+try {
+    $env:TENEIGHT_PAYLOAD = $out
+    cargo build --release -p teneight-setup
+    if ($LASTEXITCODE) { throw 'setup failed to build' }
+} finally {
+    Remove-Item Env:TENEIGHT_PAYLOAD -ErrorAction SilentlyContinue
+    Pop-Location
+}
+$setup = Join-Path $root "dist\TenEight-Setup-$version.exe"
+Copy-Item (Join-Path $root 'target\release\TenEight-Setup.exe') $setup -Force
+Write-Host "Built $version`: $out, $zip and $setup"
 
 if ($Install) {
-    $dest = Join-Path $Game 'mods\TenEight'
-    New-Item -ItemType Directory -Force $dest | Out-Null
-    # Settings you changed in the game folder are kept: only new .toml files are copied over.
-    Get-ChildItem $out | Where-Object { $_.Extension -ne '.toml' -or -not (Test-Path (Join-Path $dest $_.Name)) } |
-        ForEach-Object { Copy-Item $_.FullName $dest -Recurse -Force }
+    # The same install setup does, without its window: mods\ten_eight, an older mods\TenEight
+    # moved over, settings you changed kept.
+    $run = Start-Process $setup -ArgumentList @('--quiet', '--game', "`"$Game`"") -Wait -PassThru
+    $log = Join-Path $env:TEMP 'TenEight-setup.log'
+    if (Test-Path $log) { Get-Content $log | ForEach-Object { Write-Host "  $_" } }
+    if ($run.ExitCode) { throw "setup --quiet failed (exit $($run.ExitCode))" }
+    $dest = Join-Path $Game 'mods\ten_eight'
     $local = Join-Path $root 'local\ids'
     foreach ($f in Get-ChildItem $local -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.bmp', '.toml' }) {
         Copy-Item $f.FullName (Join-Path $dest 'ids') -Force
-    }
-    # Up to 0.0.3 this was called Badge305.
-    $old = Join-Path $Game 'mods\Badge305'
-    if (Test-Path (Join-Path $old 'Badge305.exe')) {
-        Remove-Item $old -Recurse -Force
-        Write-Host "Removed the old Badge305 folder"
     }
     Write-Host "Installed: $dest"
 }
