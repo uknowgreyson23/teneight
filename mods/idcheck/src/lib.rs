@@ -22,6 +22,8 @@
 extern crate alloc;
 
 mod card;
+#[path = "../../shared/today.rs"]
+mod today;
 mod citation;
 mod font;
 mod math;
@@ -249,7 +251,7 @@ fn ask(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()>
 
     let model = them.model().map_or(0, |m| m.hash());
     let seed = seed_of(model, them.slot());
-    let today = g.date();
+    let today = today::today(g);
     let mut who = person::make(seed, today, &cfg.rates);
 
     let (card, back) = {
@@ -310,7 +312,7 @@ fn write_citation(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>, a:
     let location = a.str(7).unwrap_or("VICE CITY").to_string();
     let warning = a.bool(8).unwrap_or(false);
 
-    let today = g.date();
+    let today = today::today(g);
     let who = person::make(seed_of(model, slot), today, &cfg.rates);
     let (officer, badge) = officer(g, cfg);
     let strokes = g.read_mod_text("signature.txt").map(|t| sign::parse(&t)).unwrap_or_default();
@@ -397,7 +399,7 @@ fn officer(g: &Game<'_>, cfg: &Config) -> (String, String) {
     seed = seed.wrapping_mul(0x2545_F491_4F6C_DD1D) ^ u64::from(h * 60 + m);
 
     let name = cfg.officer_name.clone().or_else(|| store.get("officer_name")).unwrap_or_else(|| {
-        let p = person::make(seed, g.date(), &person::Rates { suspended: 0, out_of_state: 0, warrant: 0 });
+        let p = person::make(seed, today::today(g), &person::Rates { suspended: 0, out_of_state: 0, warrant: 0 });
         let n = format!("{} {}", person::title_case(p.first), person::title_case(p.last));
         let _ = store.set("officer_name", &n);
         n

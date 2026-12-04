@@ -12,6 +12,9 @@
 
 extern crate alloc;
 
+#[path = "../../shared/game_commands.rs"]
+mod game_commands;
+
 use alloc::format;
 use alloc::rc::Rc;
 use alloc::string::{String, ToString};
@@ -28,6 +31,8 @@ const NEAR_M: f32 = 45.0;
 struct Config {
     car: String,
     blip: bool,
+    /// Park it on the nearest road (a NativeDB command; see shared/game_commands.rs).
+    game_commands: bool,
     need_duty: bool,
 }
 
@@ -47,6 +52,7 @@ fn register(m: &mut Mod) {
             .unwrap_or("Police Cruiser|Police Interceptor|Sheriff Cruiser|Police|Sheriff")
             .to_string(),
         blip: m.setting_bool("blip").unwrap_or(true),
+        game_commands: m.setting_bool("game_commands").unwrap_or(true),
         need_duty: m.setting_bool("only_on_duty").unwrap_or(true),
     });
     let state = Rc::new(RefCell::new(State::default()));
@@ -99,11 +105,24 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
         return g.notify("No patrol car found: set car in TenEight.Patrol.toml (see the log).");
     };
 
-    // Six metres ahead, three to the right, facing the way you are.
+    // On the nearest road a little ahead, the way the road runs; with no road close by (or the
+    // command off), six metres ahead and three to the right, facing the way you are.
     let heading = me.heading()?;
     let ahead = me.ahead(1.0)? - here;
     let right = Vec3::new(ahead.y, -ahead.x, 0.0);
-    let at = here + ahead * 6.0 + right * 3.0 + Vec3::new(0.0, 0.0, 0.5);
+    let road = if cfg.game_commands { game_commands::road_near(g, here + ahead * 10.0, 60.0) } else { None };
+    let (at, heading) = match road {
+        Some((p, h)) => {
+            zrox::log!("patrol car: on the road at ({:.1}, {:.1}, {:.1}), {} m from you", p.x, p.y, p.z, p.distance(here) as u32);
+            (p + Vec3::new(0.0, 0.0, 0.5), h)
+        }
+        None => {
+            if cfg.game_commands {
+                zrox::log!("patrol car: no road within 60 m; parked next to you");
+            }
+            (here + ahead * 6.0 + right * 3.0 + Vec3::new(0.0, 0.0, 0.5), heading)
+        }
+    };
     // While the model streams in this returns ModelStreaming and Z-ROX runs the action again.
     let car = g.spawn_vehicle(pick.model, at, heading)?;
     let handle = car.handle()?;
@@ -180,6 +199,9 @@ fn list_police_looking(g: &Game<'_>) {
     } else {
         zrox::log!("patrol car: police-looking vehicles: {}", found.join(", "));
     }
+    // Every one, for picking another (the game's police drive ordinary models in police paint).
+    let all: Vec<String> = g.vehicle_models().into_iter().map(|v| format!("{} ({})", v.label(), v.model)).collect();
+    zrox::log!("patrol car: all {} vehicles: {}", all.len(), all.join(", "));
 }
 
 fn on_duty(g: &Game<'_>) -> bool {

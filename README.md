@@ -6,7 +6,7 @@ them, call backup.
 
 10-8 is radio code for "in service". Up to v0.0.3 this was called Badge305.
 
-**Status: v0.3.0, early.** What's in it:
+**Status: v0.3.1, early.** What's in it:
 
 | Part | Key | What it does |
 | --- | --- | --- |
@@ -18,9 +18,9 @@ them, call backup.
 | `TenEight.IdCheck.asi` | I, Shift+I | The person's driver license on screen, filled in and signed, with their record check under it. Hold I to turn it over. Shift+I shows your own VCPD ID. |
 | `TenEight.Detain.asi` | U, L | Stop someone (hands up), arrest them the way the game's police do (handcuffs; they walk behind you), tackle anyone who runs, put them in the back of the car, let them go. |
 | `TenEight.Backup.asi` | B | Two officers in your uniform, armed. They stay with you and fight for you. |
-| `TenEight.ELS.asi` | J, G, 1-4, H, N, P | Emergency lights and sirens: light stages, flash patterns, wig-wag headlights, cruise, takedown and scene lights, wail / yelp / phaser / hi-lo and an air horn, traffic pulling over, a control panel. |
+| `TenEight.ELS.asi` | J, G, 1-5, N, P | Emergency lights and sirens: light stages, flash patterns, wig-wag headlights, cruise, takedown and scene lights, wail / yelp / phaser / hi-lo and an air horn, traffic pulling over, a control panel. |
 | `TenEight.Cad.asi` | Ctrl+M | The CAD link: your unit and everything you do, live in Spillman CAD (calls opened and closed for your stops, ID checks, citations and arrests; your unit on the map; calls dispatched to you set your waypoint). |
-| `TenEight.Traffic.asi` | T, Y, Shift+Y | Traffic stops: T behind a car pulls it over to the shoulder. Walk up, check their license, order them out; Y writes an eSummons-style citation under the Florida Statutes, Shift+Y a written warning. Some floor it. |
+| `TenEight.Traffic.asi` | T, V, Shift+V | Traffic stops: T behind a car pulls it over to the shoulder. Walk up, check their license, order them out; V writes an eSummons-style citation under the Florida Statutes, Shift+V a written warning. Some floor it. |
 
 Callouts, a radio and booking at the station are planned. See
 [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
@@ -72,7 +72,7 @@ ELS for your police car, in the spirit of ELS-V on GTA V:
 
 - **J** steps through the light stages: 1 the amber traffic advisor across the back, 2 the red
   and blue on the light bar, 3 everything flashing hard with the headlights wig-wagging.
-- **G** turns the siren on. **1** to **4** pick wail, yelp, phaser or hi-lo, and holding **H**
+- **G** turns the siren on. **1** to **4** pick wail, yelp, phaser or hi-lo, and holding **5**
   sounds the air horn.
 - **N** changes the flash pattern: alternate, quad flash, sweep, strobe, wig-wag.
 - **Comma**, **Period** and **Minus** add cruise lights, takedowns and scene lights.
@@ -87,7 +87,7 @@ world every frame and the siren tones are made by TenEight itself and played thr
 Pull up behind a car and press T. The driver pulls onto the shoulder a little way ahead, stops
 and turns the engine off. Walk up to the window: I asks for their license (and runs the record
 check), T orders them out of the car, where they stand with their hands up, and U from there
-detains them. Y writes them a citation, Shift+Y a written warning, and they get back in and
+detains them. V writes them a citation, Shift+V a written warning, and they get back in and
 drive on. Now and then a driver floors it instead of stopping: catch them, and T once the car
 has stopped (they're cited for fleeing).
 
@@ -116,6 +116,12 @@ screen, held a little crooked with a shadow under it, and the record check from 
 computer comes up below: license status, warrants, priors, with a red, amber or green stripe so
 you can tell at a glance. Most people carry a Leonida license; about one in eight is visiting
 from Liberty State and carries theirs. Shift+I shows your own VCPD ID.
+
+In the game (Darner, lowest settings), and the same card held over with I:
+
+![Asking someone for ID in the game](docs/screenshots/in-game-id-check.png)
+
+![The back of the license in the game](docs/screenshots/in-game-card-back.png)
 
 ![A Leonida license with the record check under it](docs/screenshots/leonida.png)
 
@@ -154,9 +160,24 @@ Any other card works as well: a 24/32-bit BMP and a layout file
 
 TenEight doesn't touch game files or saves. Everything happens in memory while the game runs.
 
+### Keys on Darner's keyboard
+
+Darner turns the keyboard into a gamepad, and some of its keys are TenEight's too. TenEight's
+defaults stay off the ones that would get in the way (that's why the ticket is V and the air horn
+5), but a few still do double duty:
+
+- With no controller plugged in, Darner uses I, J, K and L for the camera, so asking for ID (I,
+  and holding it to turn the card over), the light stages (J), the patrol car (K) and letting go
+  (L) also move the camera a little.
+- Shift is a stick click (crouch on foot) and Ctrl another, so Shift+I, Shift+V, Ctrl+O and
+  Ctrl+M crouch or look as well.
+
+With a controller these are free. Any key can be changed in the `[keys]` part of the
+`TenEight.*.toml` files in `mods\ten_eight`.
+
 ## Install
 
-Download `TenEight-Setup-v0.3.0.exe` from the releases and run it. It finds the game (or you
+Download `TenEight-Setup-v0.3.1.exe` from the releases and run it. It finds the game (or you
 point it there), makes the mods folder if there isn't one or lets you pick it, and puts TenEight
 in `<game folder>\mods\ten_eight\`. It can also make the desktop and Start menu shortcuts, and
 your ID cards if you've exported the card textures. An older TenEight in `mods\TenEight` is moved
@@ -165,7 +186,7 @@ Installed apps.
 
 ![TenEight Setup](docs/screenshots/setup.png)
 
-Without setup: extract the `ten_eight` folder from `TenEight-v0.3.0.zip` into
+Without setup: extract the `ten_eight` folder from `TenEight-v0.3.1.zip` into
 `<game folder>\mods\`.
 
 Then start the game, load into the story, run `TenEight.exe` and click **Go on duty**.

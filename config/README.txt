@@ -1,4 +1,4 @@
-TenEight v0.3.0
+TenEight v0.3.1
 ===============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
@@ -10,7 +10,7 @@ delete it yourself.
 
 Install
 -------
-The easy way: run TenEight-Setup-v0.3.0.exe (from the same releases page). It finds the game,
+The easy way: run TenEight-Setup-v0.3.1.exe (from the same releases page). It finds the game,
 makes the mods folder if there isn't one, puts TenEight in <game folder>\mods\ten_eight\, and
 can make shortcuts and your ID cards. Remove it again from Settings > Apps > Installed apps.
 
@@ -46,8 +46,8 @@ Keys (change them in the .toml files, open them in Notepad):
     L        let them go (cuffs off)
     B        call backup (B again sends them back)
     T        in your car: pull over the car in front (see Traffic stops)
-    Y        write a citation at a traffic stop (Shift+Y: a written warning)
-    J, G, H  lights, siren, horn in your car (see Lights and sirens)
+    V        write a citation at a traffic stop (Shift+V: a written warning)
+    J, G, 5  lights, siren, horn in your car (see Lights and sirens)
     Ctrl+M   where you are, in game positions (for the CAD map)
     F10      end the shift / start it again
 
@@ -84,7 +84,7 @@ In your patrol car, or any police car:
     J        light stage: 1 traffic advisor (amber, back), 2 light bar, 3 everything, then off
     G        siren on / off
     1 2 3 4  siren tone: wail, yelp, phaser, hi-lo
-    H        air horn (hold)
+    5        air horn (hold)
     N        next flash pattern
     ,        cruise lights      .  takedown lights      -  scene lights
     P        show / hide the control panel
@@ -101,8 +101,8 @@ Walk up to the driver's window:
     I        their license, and the record check
     T        "Step out of the car": they stand by it with their hands up (T again: back in)
     U        once they're out: detain them (TenEight.Detain)
-    Y        write them a citation (Florida Statutes, eSummons style); they drive on
-    Shift+Y  a written warning instead; they drive on
+    V        write them a citation (Florida Statutes, eSummons style); they drive on
+    Shift+V  a written warning instead; they drive on
 
 Some drivers floor it instead of stopping. Chase them; once the car has stopped, T next to it.
 T while you're in your car calls a stop off.

@@ -11,7 +11,8 @@ tone_yelp = "2"
 tone_phaser = "3"
 tone_hilo = "4"
 # Air horn, for as long as you hold it (set horn_key below to the same key if you change it).
-horn = "H"
+# Not H: on Darner's keyboard pad H is a stick click (look behind while driving).
+horn = "5"
 # Next flash pattern.
 pattern = "N"
 # Cruise lights (steady), takedowns (white, ahead), scene lights (white, both sides).
@@ -23,7 +24,7 @@ panel = "P"
 
 [mod]
 # The key held for the horn (the same as horn above).
-horn_key = "H"
+horn_key = "5"
 # How far the lights reach, in metres, and how bright they are.
 light_range = 14
 light_intensity = 7

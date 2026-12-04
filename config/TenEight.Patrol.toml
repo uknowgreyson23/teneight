@@ -16,3 +16,6 @@ car = "Police Cruiser|Police Interceptor|Sheriff Cruiser|Police|Sheriff"
 blip = true
 # Only while on duty (TenEight.Duty).
 only_on_duty = true
+# Park the car on the nearest road, the way it runs (a game command from the GTA VI NativeDB,
+# see README). Set to false to have it six metres ahead of you instead.
+game_commands = true

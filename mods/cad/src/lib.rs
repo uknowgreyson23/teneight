@@ -18,6 +18,9 @@
 
 extern crate alloc;
 
+#[path = "../../shared/today.rs"]
+mod today;
+
 use alloc::format;
 use alloc::rc::Rc;
 use alloc::string::{String, ToString};
@@ -166,7 +169,7 @@ fn live(g: &Game<'_>, cfg: &Config) -> String {
     let siren = els.as_ref().and_then(|a| a.bool(1)).unwrap_or(false);
     let stopped = ask("teneight-traffic", "stopped").and_then(|a| a.bool(0)).unwrap_or(false);
     let held = ask("teneight-detain", "held").and_then(|a| a.bool(0)).unwrap_or(false);
-    let d = g.date();
+    let d = today::today(g);
     let (h, mi) = g.clock();
     // Headings come in radians; the CAD wants degrees, north 0, clockwise.
     let mut deg = 360.0 - heading * 57.295_78;
@@ -176,9 +179,11 @@ fn live(g: &Game<'_>, cfg: &Config) -> String {
     while deg < 0.0 {
         deg += 360.0;
     }
+    // Whole degrees, 0 to 359 (359.6 rounds to 0, not 360).
+    let deg = ((deg + 0.5) as u32) % 360;
     format!(
         "{{\"game\":\"gta6\",\"t\":{},\"onDuty\":{on_duty},\"unit\":{},\"officer\":{},\"badge\":{},\
-         \"x\":{:.1},\"y\":{:.1},\"z\":{:.1},\"heading\":{:.0},\"inVehicle\":{},\"speed\":{:.1},\
+         \"x\":{:.1},\"y\":{:.1},\"z\":{:.1},\"heading\":{},\"inVehicle\":{},\"speed\":{:.1},\
          \"lights\":{stage},\"siren\":{siren},\"trafficStop\":{stopped},\"holding\":{held},\
          \"date\":\"{:02}/{:02}/{}\",\"clock\":\"{h:02}:{mi:02}\"}}",
         g.now_ms(),

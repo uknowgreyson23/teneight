@@ -7,11 +7,11 @@
 //! - Walk up to the window: **I** (TenEight.IdCheck) asks for their license as usual.
 //! - **T** next to the car orders the driver out; they stand by the car with their hands up.
 //!   **T** again sends them back in. Out of the car, **U** (TenEight.Detain) detains them.
-//! - **Y** writes them a ticket and **Shift+Y** lets them off with a warning; either way they
+//! - **V** writes them a ticket and **Shift+V** lets them off with a warning; either way they
 //!   get back in and drive off.
 //! - **T** in your car during a stop calls it off.
 //!
-//! Every stop has a reason (speeding, a broken tail light, ...), and Y writes it up as a citation
+//! Every stop has a reason (speeding, a broken tail light, ...), and V writes it up as a citation
 //! the way eSummons does (TenEight.IdCheck draws it and saves the .ticket file), citing the
 //! Florida Statute for it, with the amount due or a court date.
 //! Other mods hear `teneight.pulled_over` (reason), `teneight.stop_fled` and
@@ -113,9 +113,9 @@ fn register(m: &mut Mod) {
     let (c, s) = (cfg.clone(), state.clone());
     m.action("pull_over", Key::T, move |g| press(g, &c, &s));
     let (c, s) = (cfg.clone(), state.clone());
-    m.action("ticket", Key::Y, move |g| finish(g, &c, &s, true));
+    m.action("ticket", Key::V, move |g| finish(g, &c, &s, true));
     let (c, s) = (cfg.clone(), state.clone());
-    m.action("warning", Chord::new(Key::Y).shift(), move |g| finish(g, &c, &s, false));
+    m.action("warning", Chord::new(Key::V).shift(), move |g| finish(g, &c, &s, false));
 
     let s = state.clone();
     m.export("stopped", "Whether a traffic stop is going on", move |_, _| Ok(Args::new().with(s.borrow().stop.is_some())));
@@ -266,7 +266,7 @@ fn watch_stop(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Res
                 settle(g, cfg, state, &car, &driver)?;
                 g.help_text(
                     &format!(
-                        "Pulled over for {}. Walk up: I asks for their license, T orders them out, Y writes a ticket, Shift+Y a warning.",
+                        "Pulled over for {}. Walk up: I asks for their license, T orders them out, V writes a ticket, Shift+V a warning.",
                         reason.1
                     ),
                     9000,
@@ -327,7 +327,7 @@ fn order_out(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, car: &Vehic
     if let Some(s) = state.borrow_mut().stop.as_mut() {
         s.phase = Phase::Out;
     }
-    g.help_text("Step out of the car, please. U detains them, T sends them back in, Y writes the ticket.", 6000)
+    g.help_text("Step out of the car, please. U detains them, T sends them back in, V writes the ticket.", 6000)
 }
 
 fn back_in(g: &Game<'_>, state: &Rc<RefCell<State>>, car: &Vehicle<'_>, driver: &Ped<'_>) -> Result<()> {
@@ -339,7 +339,7 @@ fn back_in(g: &Game<'_>, state: &Rc<RefCell<State>>, car: &Vehicle<'_>, driver: 
     g.help_text("Back in the car.", 3000)
 }
 
-/// Y (citation) and Shift+Y (written warning): TenEight.IdCheck writes it up the way eSummons
+/// V (citation) and Shift+V (written warning): TenEight.IdCheck writes it up the way eSummons
 /// does and shows it, the stop ends and they drive on.
 fn finish(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>, ticket: bool) -> Result<()> {
     let Some((car_h, driver_h, reason, speeds, fled, phase)) =

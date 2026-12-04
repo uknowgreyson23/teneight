@@ -1,5 +1,44 @@
 # Changelog
 
+## v0.3.1
+
+Bug fixes, from playing it on Darner (lowest settings, keyboard only).
+
+- **No TenEight key did anything on Darner.** Z-ROX read keys only from the game's own keyboard
+  table, which Darner never fills while it turns the keyboard into a gamepad. Keys are now also
+  read from Windows while the game window is in front (and only then, so typing elsewhere does
+  nothing in the game).
+- **Cards, citations and the ELS panel were drawn at half size in the top-left quarter** on
+  runtimes whose UI is 3840 x 2160 (Darner's is). Images now scale to the game's UI size: the ID
+  card sits at the right, centred, at the size it was meant to be.
+- **Everything was dated 1970.** GTA VI's clock starts on 1 January 1970 and never sets a year,
+  so ages, license issue and expiry dates, citation due dates, the record check and the CAD's
+  date were all off by decades. When the game has no real year, the PC's date is used.
+- **The ticket key Y got you in and out of cars**, on every runtime's keyboard pad. The ticket is
+  now **V** and the written warning **Shift+V**.
+- **The air horn H was a stick click on Darner** (look behind while driving). The horn is now
+  **5**, next to the siren tones.
+- **No baton and no taser in the duty kit.** GTA VI has no "Taser": its stun gun is the Coil
+  Shocker, and its Baton is one the player can't carry. The kit now tries each name in turn
+  until the game takes one, so you get a Flashlight, the Coil Shocker and a Pistol, and the
+  message says what you got. When a piece can't be found, `teneight-loadout.log` lists every
+  weapon the game has.
+- **Updating kept your old settings files as they were**, so new settings never showed up and
+  defaults that changed (like the ticket key) stayed old. Setup now brings each
+  `TenEight.*.toml` up to date: the new file, with what you changed put back in.
+- **The patrol car could land on a balcony or inside a house**: it was placed six metres ahead
+  at your height. It now asks the game for the nearest road within 60 m and parks there, facing the
+  way the road runs; with no road that close it's six metres ahead as before (`game_commands =
+  false` in `TenEight.Patrol.toml` turns the road off). The log lists every vehicle the game has,
+  for picking another car.
+- TenEight.exe looks for mandy's `leonida.exe` first too, along with VIctory and Darner.
+- The CAD's heading could read 360; it's 0 to 359 now.
+
+Tested in the game on Darner: going on duty, the duty kit, the VCPD card (Shift+I), asking a
+person for ID (I) with the record check, holding I to turn the card over, the patrol car (K),
+the CAD's live file. Not tested yet: tackles and arrests, traffic stops, ELS in a car, backup,
+the uniform.
+
 ## v0.3.0
 
 - **The CAD: GTA VI linked to Spillman CAD 6.3.** With TenEight.exe open, the CAD you run beside

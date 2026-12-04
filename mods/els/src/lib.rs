@@ -6,7 +6,7 @@
 //!   2 the red and blue on the light bar, 3 everything, flashing hard, with the headlights
 //!   wig-wagging. J from stage 3 turns it all off.
 //! - **G** turns the siren on or off (on stage 3), **1** to **4** pick the tone: wail, yelp,
-//!   phaser, hi-lo. Hold **H** for the air horn.
+//!   phaser, hi-lo. Hold **5** for the air horn.
 //! - **N** changes the flash pattern. **Comma** cruise lights (steady), **Period** takedowns
 //!   (white, ahead), **Minus** scene lights (white, both sides).
 //! - **P** shows or hides the control panel at the bottom of the screen.
@@ -131,7 +131,7 @@ fn register(m: &mut Mod) {
     let num = |m: &Mod, key: &str, default: f32, lo: f32, hi: f32| {
         m.setting(key).and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map_or(default, |v| v.clamp(lo, hi))
     };
-    let horn = m.setting("horn_key").and_then(|k| k.trim().parse::<zrox::Chord>().ok()).map_or(Key::H, |c| c.key);
+    let horn = m.setting("horn_key").and_then(|k| k.trim().parse::<zrox::Chord>().ok()).map_or(Key::D5, |c| c.key);
     let cfg = Rc::new(Config {
         range: num(m, "light_range", 14.0, 2.0, 60.0),
         intensity: num(m, "light_intensity", 7.0, 0.5, 40.0),
@@ -187,7 +187,7 @@ fn register(m: &mut Mod) {
             Ok(())
         });
     }
-    act(m, "horn", Key::H, &cfg, &st, |_, _, s| {
+    act(m, "horn", Key::D5, &cfg, &st, |_, _, s| {
         s.horn = true;
         Ok(())
     });
@@ -565,7 +565,7 @@ fn draw_panel(s: &Els) -> Image {
     }
     let mut k = Slot::text(14.0, 90.0, 8.0, Style::Regular);
     k.spacing = 0.08;
-    card::print(&mut img, &k, "J STAGE   G SIREN   1-4 TONE   H HORN   N PATTERN   , CRUISE   . TAKEDOWN   - SCENE   P PANEL", [110, 118, 130]);
+    card::print(&mut img, &k, "J STAGE   G SIREN   1-4 TONE   5 HORN   N PATTERN   , CRUISE   . TAKEDOWN   - SCENE   P PANEL", [110, 118, 130]);
     img
 }
 

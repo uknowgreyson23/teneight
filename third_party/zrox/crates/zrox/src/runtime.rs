@@ -510,7 +510,7 @@ impl Runtime {
         // Reading the key table is safe on any thread; edges are tracked here, so it doesn't matter
         // how often the handler runs per keyboard update.
         let table = keys::read_game_keyboard();
-        let mut fired = self.hotkeys.poll_at(&table, now);
+        let mut fired = self.hotkeys.poll_at(&keys::GameOrWindows::new(&table), now);
         if NAMED_ANY.swap(false, Ordering::Acquire) {
             for name in core::mem::take(&mut *NAMED.lock()) {
                 match self.m.actions.iter().position(|a| a.name == name) {

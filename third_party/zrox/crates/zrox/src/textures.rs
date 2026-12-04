@@ -186,11 +186,16 @@ pub fn image_path(dict: TextureDict, texture: u32) -> alloc::string::String {
 /// The image set for the movie: one per line, `path \t x \t y \t w \t h`.
 pub(crate) fn image_spec(state: &crate::game::State) -> alloc::string::String {
     let mut s = alloc::string::String::new();
+    if state.images.is_empty() {
+        return s;
+    }
+    // Mods place images in 1920 x 1080 units; the movie draws them in the game's UI pixels.
+    let (kx, ky) = zrox_rt::ui::stage_scale();
     for (_, path, r) in &state.images {
         if !s.is_empty() {
             s.push('\n');
         }
-        s += &alloc::format!("{path}\t{}\t{}\t{}\t{}", r.x, r.y, r.width, r.height);
+        s += &alloc::format!("{path}\t{}\t{}\t{}\t{}", r.x * kx, r.y * ky, r.width * kx, r.height * ky);
     }
     s
 }

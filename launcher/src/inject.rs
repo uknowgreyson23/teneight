@@ -61,10 +61,10 @@ pub fn find_game() -> Option<Game> {
     let me = std::process::id();
     let mut list = processes();
     list.retain(|(pid, _)| *pid != me && *pid > 4);
-    // VIctory-style runtimes first; then everything else.
+    // The runtimes first (VIctory, Darner, mandy's leonida.exe); then everything else.
     list.sort_by_key(|(_, name)| {
         let n = name.to_ascii_lowercase();
-        !(n.contains("victory") || n.contains("darner"))
+        !(n.contains("victory") || n.contains("darner") || n.contains("leonida"))
     });
     for (pid, _) in list {
         let p = unsafe { OpenProcess(PROCESS_ALL_ACCESS, 0, pid) };

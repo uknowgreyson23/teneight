@@ -123,8 +123,16 @@ impl Plan {
                 let (mut copied, mut kept) = (0, 0);
                 for (rel, data) in FILES {
                     let to = dest.join(rel);
-                    // Your settings stay as you left them.
+                    // Your settings stay as you left them, in the new version's file (new
+                    // settings and comments, old defaults that changed brought up to date).
                     if rel.ends_with(".toml") && to.exists() {
+                        let name = Path::new(rel).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        if let (Ok(old), Ok(new)) = (std::fs::read_to_string(&to), std::str::from_utf8(data)) {
+                            let merged = crate::merge::merge(&name, new, &old);
+                            if merged != old {
+                                std::fs::write(&to, merged).map_err(|e| why(&e, &to))?;
+                            }
+                        }
                         kept += 1;
                         continue;
                     }

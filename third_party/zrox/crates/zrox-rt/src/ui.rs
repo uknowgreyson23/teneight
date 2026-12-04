@@ -29,6 +29,21 @@ const SCENE_GENERATIONS: u32 = 64;
 /// ([`movie_scene_id`]), so neither collides with a generation.
 const SCENE_GENERATION_STRIDE: u32 = 0x1_0000;
 
+/// How many of the game's UI pixels one pixel of a 1920 x 1080 movie stage covers, across and
+/// down. The game shows movie views 1:1 at its UI resolution (3840 x 2160 on the console paths,
+/// Darner's included), so a stage laid out in 1920 x 1080 pixels would fill only the top-left
+/// quarter there. (1, 1) until the game's UI is up.
+pub fn stage_scale() -> (f32, f32) {
+    // SAFETY: plain reads of the game's UI scene manager (checked for null) and its views.
+    unsafe {
+        let mgr = rd::<usize>(game_addr(g::UI_SCENE_MGR));
+        if mgr == 0 {
+            return (1.0, 1.0);
+        }
+        ui_extent(mgr).map_or((1.0, 1.0), |(w, h)| (w / 1920.0, h / 1080.0))
+    }
+}
+
 /// The size the game's own movie views are asked for (its UI resolution): the first view with a
 /// non-zero size among the manager's scenes.
 ///

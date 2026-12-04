@@ -1,5 +1,7 @@
 # TenEight duty kit. Each weapon is a list of names to try, separated by |, in the language the
-# game shows them. A 32-bit weapon hash (0x1234abcd) works too. Delete a line to use the default.
+# game shows them, tried in order until the game takes one (its Baton can't be carried, so the
+# Flashlight comes next). A 32-bit weapon hash (0x1234abcd) works too. Delete a line to use the
+# default. If a piece is missing, teneight-loadout.log lists every weapon the game has.
 
 [zrox]
 log_file = true
@@ -7,6 +9,6 @@ log_file = true
 [mod]
 sidearm = "Glock|Combat Pistol|Pistol"
 sidearm_ammo = 120
-taser = "Taser|Stun Gun"
+taser = "Taser|Stun Gun|Coil Shocker"
 taser_ammo = 10
-baton = "Nightstick|Baton"
+baton = "Nightstick|Baton|Flashlight"

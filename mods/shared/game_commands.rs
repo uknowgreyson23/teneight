@@ -7,9 +7,8 @@
 //! entity in each slot). None has been checked by Z-ROX itself, so every part that uses them has
 //! a `game_commands` setting to turn them off, and each call is logged the first time.
 //!
-//! The argument slots are the game's: a ped or vehicle handle takes two, an int, float or bool
-//! one. Only commands that take handles and plain values are used (nothing that writes through a
-//! pointer).
+//! The argument slots are the game's: a ped or vehicle handle takes two, a vector two, an int,
+//! float or bool one. All but `road_near` take handles and plain values only.
 
 #![allow(dead_code)]
 
@@ -31,6 +30,10 @@ const UNCUFF_PED: u64 = 0x7078_03B0_98BF_90D3;
 const IS_PED_CUFFED: u64 = 0x436E_F97A_8B1A_A64C;
 /// `IS_PED_BEING_ARRESTED(Ped ped)`.
 const IS_PED_BEING_ARRESTED: u64 = 0xBA01_2977_6F5F_60C5;
+
+/// `GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(Vector3 coords, Vector3* outPosition, float* outHeading,
+/// int nodeType, float p6, BOOL p7)`: the closest point on a road, and the way the road runs.
+const GET_CLOSEST_VEHICLE_NODE_WITH_HEADING: u64 = 0x34DB_CCAB_DC30_02B3;
 
 /// Which commands have been logged already (one bit each).
 static LOGGED: AtomicU32 = AtomicU32::new(0);
@@ -117,6 +120,23 @@ pub fn vehicle_lights(g: &Game<'_>, car: &Vehicle<'_>, state: i32) -> bool {
     let mut a = Args::new();
     a.handle(h).i32(state);
     call(g, SET_VEHICLE_LIGHTS, &a, 0, 8, "SET_VEHICLE_LIGHTS").is_some()
+}
+
+/// The closest point on a road to `at` and the road's heading (radians, as Z-ROX's headings), if
+/// there is one within `reach` metres. The one command here that writes through pointers: it
+/// fills a vector (x, y, z, 0, as the game passes vectors) and a float; the buffer is twice the
+/// size it needs, and the answer is only used if it is near `at`.
+pub fn road_near(g: &Game<'_>, at: zrox::Vec3, reach: f32) -> Option<(zrox::Vec3, f32)> {
+    #[repr(C, align(16))]
+    struct Out([f32; 8]);
+    let mut pos = Out([f32::NAN; 8]);
+    let mut heading = f32::NAN;
+    let mut a = Args::new();
+    a.vec3(at).ptr(&mut pos as *mut Out).ptr(&mut heading as *mut f32).i32(1).f32(3.0).i32(0);
+    let r = call(g, GET_CLOSEST_VEHICLE_NODE_WITH_HEADING, &a, 1, 9, "GET_CLOSEST_VEHICLE_NODE_WITH_HEADING")?;
+    let p = zrox::Vec3::new(pos.0[0], pos.0[1], pos.0[2]);
+    let ok = r.bool() && [p.x, p.y, p.z, heading].iter().all(|v| v.is_finite()) && p.distance(at) <= reach;
+    ok.then(|| (p, heading.to_radians()))
 }
 
 /// The driver of `car`, if someone other than the player is driving it.

@@ -2,12 +2,12 @@
 //
 // A patrol sign-in sheet. Fill in who you are (name, rank, badge number, and your signature,
 // drawn with the mouse: it all goes on your VCPD ID card), and "Go on duty" finds the running
-// game, links the TenEight mods (mods\TenEight\*.asi) plus any other mod DLLs in the game's mods
+// game, links the TenEight mods (mods\ten_eight\*.asi) plus any other mod DLLs in the game's mods
 // folder into it, and hooks them in. The mods take it from there: the officer loads, then you're
 // on duty with your kit.
 //
 // Nothing of the game's is changed on disk. The game has to be running already (any
-// VIctory-based build).
+// VIctory-based runtime: VIctory, Darner, mandy).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 

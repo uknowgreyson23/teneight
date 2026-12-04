@@ -265,6 +265,28 @@ impl KeyState for Unavailable {
     }
 }
 
+/// The game's key table, plus Windows' own key state while one of this process's windows is in
+/// front. Runtimes that turn the keyboard into a gamepad (Darner in its default controller mode)
+/// never fill the game's table, so without this no hotkey would ever fire there. Windows' state
+/// is only read while the game is in front, so typing in another program does nothing in game.
+pub struct GameOrWindows<'a> {
+    pub game: &'a KeyTable,
+    pub windows: bool,
+}
+
+impl GameOrWindows<'_> {
+    /// `game`, with Windows' key state too if a window of this process is in front.
+    pub fn new(game: &KeyTable) -> GameOrWindows<'_> {
+        GameOrWindows { game, windows: crate::win32::focused_window().is_some() }
+    }
+}
+
+impl KeyState for GameOrWindows<'_> {
+    fn is_down(&self, key: Key) -> bool {
+        self.game.is_down(key) || (self.windows && crate::win32::async_key_down(i32::from(key.vk())))
+    }
+}
+
 /// A copy of a 256-entry key table indexed by virtual-key code, where `0x80` means down.
 #[derive(Clone)]
 pub struct KeyTable(pub [u8; 256]);

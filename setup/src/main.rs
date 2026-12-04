@@ -15,6 +15,8 @@
 
 #[cfg(windows)]
 mod install;
+#[allow(dead_code)]
+mod merge;
 #[cfg(windows)]
 #[path = "../../launcher/src/sheet.rs"]
 mod sheet;

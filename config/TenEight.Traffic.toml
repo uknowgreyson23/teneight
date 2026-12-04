@@ -4,10 +4,11 @@
 # In your car: pull over the car in front of you. During a stop, next to the car: order the
 # driver out, or back in. In your car during a stop: call it off.
 pull_over = "T"
-# Write them a ticket (the stop ends and they drive on).
-ticket = "Y"
+# Write them a ticket (the stop ends and they drive on). Not Y: that gets you in and out of cars
+# on every runtime's keyboard pad.
+ticket = "V"
 # Let them off with a warning.
-warning = "Shift+Y"
+warning = "Shift+V"
 
 [mod]
 # How far ahead a car can be to pull it over, in metres.
