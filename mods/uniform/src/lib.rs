@@ -113,7 +113,16 @@ fn register(m: &mut Mod) {
             return Ok(());
         }
         match saved(g, &c, &s) {
-            Some(u) => put_on(g, &c, &s, u),
+            Some(u) => {
+                // Already in the uniform's body (Go on duty loaded the mods again): dressed again
+                // in place, not changed into yet another body.
+                if c.mode == Mode::Officer && g.player()?.model()? == u.model {
+                    s.borrow_mut().busy = true;
+                    dress(g, &s, &u.items);
+                    return Ok(());
+                }
+                put_on(g, &c, &s, u)
+            }
             // No uniform yet: copy an officer if there's one about, else the officer model seen
             // on this game's police (in its own clothes), so a shift always starts as a cop.
             None => match officer(g, &c, false)? {
@@ -217,7 +226,7 @@ fn officer<'g>(g: &'g Game<'_>, cfg: &Config, anyone: bool) -> Result<Option<(zr
         if groups.len() < 12 {
             groups.push(format!("{:08x}@{d:.0}m", game_commands::relationship_group(g, &p).unwrap_or(0)));
         }
-        if game_commands::is_cop(g, &p) && cop.as_ref().map_or(true, |(_, b)| d < *b) {
+        if game_commands::is_cop(g, &p) && p.entity().is_ambient().unwrap_or(false) && cop.as_ref().map_or(true, |(_, b)| d < *b) {
             cop = Some((p, d));
         }
     }
@@ -241,7 +250,7 @@ fn save_mine(g: &Game<'_>, state: &Rc<RefCell<State>>) -> Result<()> {
     let model = me.model()?;
     let outfit = Outfit::of(g, &me)?;
     let items = outfit.items(g);
-    outfit.release(g);
+    keep_live(g, outfit);
     let store = g.store();
     store.set("model", format!("{:#018x}", model.hash()))?;
     store.set("outfit", items_text(&items))?;
@@ -258,7 +267,7 @@ fn save_from(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, them: &zrox
     let model = them.model()?;
     let outfit = Outfit::of(g, them)?;
     let items = outfit.items(g);
-    outfit.release(g);
+    keep_live(g, outfit);
 
     let store = g.store();
     store.set("model", format!("{:#018x}", model.hash()))?;
@@ -312,6 +321,13 @@ fn put_on(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, u: Uniform) ->
                     if let Ok(p) = g.player() {
                         game_commands::set_visible(g, &p, true);
                     }
+                    // The new body finishes setting up over the next frames: dress it after.
+                    let (s2, items) = (s.clone(), u.items.clone());
+                    g.after(1200, move |g| {
+                        dress(g, &s2, &items);
+                        Ok(())
+                    });
+                    return Ok(Flow::Stop);
                 }
                 Err(Error::ModelStreaming) if !give_up => return Ok(Flow::Continue),
                 Err(e) => {
@@ -335,56 +351,279 @@ fn put_on(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, u: Uniform) ->
 
 /// Puts `items` on the player; done (or not) is sent as `teneight.dressed`.
 fn dress(g: &Game<'_>, state: &Rc<RefCell<State>>, items: &[Item]) {
-    let finish = {
-        let s = state.clone();
-        move |g: &Game<'_>, ok: bool| {
-            {
-                let mut st = s.borrow_mut();
-                st.busy = false;
-                st.wearing = true;
-            }
-            if ok {
-                let _ = g.notify("In uniform.");
-            }
-            let _ = g.emit("teneight.dressed", Args::new().with(true));
-        }
-    };
     if items.is_empty() {
-        finish(g, true);
+        verify_uniform(g, state.clone(), Vec::new());
         return;
     }
     let Ok(me) = g.player() else { return failed(g, state, "Couldn't change into uniform.") };
-    // Start from what the body wears now and put the uniform's pieces over it: a piece that
-    // doesn't take leaves that body's own clothes there, not bare skin.
-    let Ok(outfit) = Outfit::of(g, &me).or_else(|_| Outfit::new(g)) else {
-        return failed(g, state, "Couldn't change into uniform.");
-    };
+    // The uniform as read whole from whoever wore it, if the game still holds it: every piece
+    // goes on, shirt and trousers included.
+    if let Some(live) = live_outfit(g, items) {
+        zrox::log!("uniform: dressing from the kept outfit ({} pieces)", items.len());
+        let s = state.clone();
+        let expected = items.to_vec();
+        if live.apply_as_is(g, &me, move |g, r| {
+            zrox::log!("uniform: kept outfit: {r:?}");
+            verify_uniform(g, s, expected);
+            Ok(())
+        }).is_ok() {
+            return;
+        }
+    }
+    // What the new body came with (the model's own clothes): put back if the uniform won't go on,
+    // so you're never left in your underwear.
+    let before: Vec<Item> = Outfit::of(g, &me).map(|o| {
+        let v = o.items(g);
+        o.release(g);
+        v
+    }).unwrap_or_default();
+
+    // v0.3.5-v0.3.9 started from the body's own outfit and added the uniform's pieces on top:
+    // the game refuses a piece whose place is already taken, so the shirt, trousers and shoes
+    // were the pieces left out ("6 of 27 pieces don't fit") and the officer came out naked. Now
+    // the outfit is exactly the saved pieces, as they were worn.
+    let want: Vec<Item> = items.to_vec();
+    let Ok(exact) = Outfit::new(g) else { return failed(g, state, "Couldn't change into uniform.") };
     let mut missing = 0;
-    for &i in items {
-        if outfit.add(g, i).is_err() {
-            missing += 1;
+    let mut refused = Vec::new();
+    for &i in &want {
+        if exact.add(g, i).is_ok() {
+            continue;
         }
+        // Some pieces only go in with their first variant, then take the saved one.
+        if exact.add(g, Item { hash: i.hash, variant: 0 }).is_ok() {
+            let _ = exact.set_variant(g, i);
+            continue;
+        }
+        missing += 1;
+        refused.push(i);
     }
+    if !refused.is_empty() {
+        zrox::log!("uniform: pieces the game doesn't have: {}", items_text(&refused));
+    }
+    // Pieces left out (the shirt, trousers ...) and an officer near who wears them: dressed from
+    // that officer whole. Most of it unusable: from any officer, or as the officer model.
+    let cop_has_them = !refused.is_empty() && nearest_cop(g, &refused).is_some();
     if missing > 0 {
-        zrox::log!("uniform: {missing} of {} pieces don't fit this body", items.len());
+        exact.release(g);
+        dress_like_cop(g, state, if cop_has_them { &refused } else { &[] });
+        return;
     }
-    let applied = outfit.apply(g, &me, move |g, r| {
-        if let Err(e) = &r {
-            zrox::log!("uniform: the clothes didn't go on: {e:?}");
-        }
-        // Even half-dressed you're in the uniform's body: count it.
-        finish(g, r.is_ok());
+    zrox::log!("uniform: dressing in {} of {} saved pieces (the body came with {})", want.len() - missing, want.len(), before.len());
+    let s = state.clone();
+    let applied = exact.apply_as_is(g, &me, move |g, result| {
+        zrox::log!("uniform: outfit application: {result:?}");
+        verify_uniform(g, s, want);
         Ok(())
     });
-    outfit.release(g);
     if let Err(e) = applied {
         zrox::log!("uniform: {e:?}");
+        recover_uniform(g, state);
+    }
+}
+
+fn verify_uniform(g: &Game<'_>, state: Rc<RefCell<State>>, expected: Vec<Item>) {
+    g.after(1500, move |g| {
+        let actual = g.player().and_then(|p| Outfit::of(g, &p)).map(|outfit| {
+            let items = outfit.items(g);
+            outfit.release(g);
+            items
+        }).unwrap_or_default();
+        let matched = expected.iter().filter(|item| actual.contains(item)).count();
+        zrox::log!("uniform: after settling, {matched}/{} saved pieces and {} total", expected.len(), actual.len());
+        if !actual.is_empty() && matched == expected.len() {
+            finished(g, &state, true);
+        } else {
+            recover_uniform(g, &state);
+        }
+        Ok(())
+    });
+}
+
+fn recover_uniform(g: &Game<'_>, state: &Rc<RefCell<State>>) {
+    if g.player_model_changed() {
+        if let Err(e) = g.restore_player_model() {
+            zrox::log!("uniform: couldn't restore the player's model: {e:?}");
+        }
+    } else {
+        let own = core::mem::take(&mut state.borrow_mut().own);
+        put_back(g, &own);
+    }
+    failed(g, state, "The uniform didn't stay on. Copy a dressed officer with O.");
+}
+/// Keeps `outfit` (read from a ped with [`Outfit::of`]) for the rest of this game, its handle in
+/// the store so a later load of the mods finds it. Read whole from someone wearing it, it holds
+/// the pieces the game won't take back one by one (shirt, trousers ...): dressing from it is the
+/// only way the whole uniform goes on.
+fn keep_live(g: &Game<'_>, outfit: Outfit) {
+    let store = g.store();
+    if let Some(old) = store.get("live_outfit").and_then(|t| u32::from_str_radix(t.trim(), 16).ok()) {
+        if old != outfit.handle() {
+            if let Some(o) = Outfit::from_handle(g, old) {
+                o.release(g);
+            }
+        }
+    }
+    if store.set("live_outfit", format!("{:x}", outfit.handle())).is_ok() {
+        let _ = store.save();
+    }
+}
+
+/// The kept outfit, if the game still holds it and it is `items` (the saved uniform).
+fn live_outfit(g: &Game<'_>, items: &[Item]) -> Option<Outfit> {
+    let h = g.store().get("live_outfit").and_then(|t| u32::from_str_radix(t.trim(), 16).ok())?;
+    let o = Outfit::from_handle(g, h)?;
+    let mut have = o.items(g);
+    let mut want = items.to_vec();
+    have.sort_unstable_by_key(|i| i.hash);
+    want.sort_unstable_by_key(|i| i.hash);
+    (have == want).then_some(o)
+}
+
+/// Shift done dressing: in uniform (the kit comes after `teneight.dressed`).
+fn finished(g: &Game<'_>, state: &Rc<RefCell<State>>, ok: bool) {
+    {
         let mut st = state.borrow_mut();
         st.busy = false;
         st.wearing = true;
-        drop(st);
-        let _ = g.emit("teneight.dressed", Args::new().with(true));
     }
+    if ok {
+        let _ = g.notify("In uniform.");
+    }
+    let _ = g.emit("teneight.dressed", Args::new().with(true));
+}
+
+/// The officer to dress like: one of the game's police within [`COP_SEARCH_M`], not the player.
+/// The one wearing the most of `clothes`, then the most pieces, then the closest; never one with
+/// nothing on.
+fn nearest_cop<'g>(g: &'g Game<'_>, clothes: &[Item]) -> Option<zrox::Ped<'g>> {
+    let me = g.player().ok()?;
+    let (here, mine) = (me.position().ok()?, me.handle().ok());
+    let mut best: Option<(usize, f32, zrox::Ped<'g>)> = None;
+    for p in g.peds_near(here, COP_SEARCH_M) {
+        if p.handle().ok() == mine || !p.is_alive() {
+            continue;
+        }
+        if !game_commands::is_cop(g, &p) {
+            continue;
+        }
+        let on: Vec<Item> = Outfit::of(g, &p).map(|o| {
+            let v = o.items(g);
+            o.release(g);
+            v
+        }).unwrap_or_default();
+        let pieces = on.len();
+        let worn = clothes.iter().filter(|i| on.iter().any(|o| o.hash == i.hash)).count();
+        if !clothes.is_empty() && worn == 0 {
+            continue;
+        }
+        zrox::log!(
+            "uniform: officer {} at {:.0} m: {pieces} pieces, ambient {:?}",
+            p.model().map_or(String::from("?"), |m| format!("{m}")),
+            p.position().map_or(0.0, |at| at.distance(here)),
+            p.entity().is_ambient()
+        );
+        // A bare one (0 pieces) is no use.
+        if pieces == 0 {
+            continue;
+        }
+        let d = p.position().map_or(f32::MAX, |at| at.distance(here));
+        let score = worn * 100 + pieces;
+        if best.as_ref().map_or(true, |(w, b, _)| score > *w || (score == *w && d < *b)) {
+            best = Some((score, d, p));
+        }
+    }
+    best.map(|(_, _, p)| p)
+}
+
+/// Dresses the player as a real officer: the nearest one's body and their outfit exactly as the
+/// game reads it (put on whole, so no piece is refused); with no officer near, as the officer
+/// model the game dresses itself.
+fn dress_like_cop(g: &Game<'_>, state: &Rc<RefCell<State>>, clothes: &[Item]) {
+    let Some(cop) = nearest_cop(g, clothes) else {
+        zrox::log!("uniform: no officer near: the officer model {:#018x}, in its own clothes", KNOWN_OFFICER);
+        let s = state.clone();
+        let mut waited = 0u64;
+        // The model streams in first (ModelStreaming until it has).
+        g.every(POLL_MS, move |g| {
+            waited += POLL_MS;
+            match g.set_player_model(Model::from_hash(KNOWN_OFFICER)) {
+                Ok(()) => {
+                    if let Ok(p) = g.player() {
+                        game_commands::set_visible(g, &p, true);
+                    }
+                    verify_uniform(g, s.clone(), Vec::new());
+                    Ok(Flow::Stop)
+                }
+                Err(Error::ModelStreaming) if waited < CHANGE_WAIT_MS => Ok(Flow::Continue),
+                Err(e) => {
+                    zrox::log!("uniform: the officer model: {e:?}");
+                    failed(g, &s, "Couldn't change into uniform (see the log).");
+                    Ok(Flow::Stop)
+                }
+            }
+        });
+        return;
+    };
+    let (Ok(model), Ok(outfit)) = (cop.model(), Outfit::of(g, &cop)) else {
+        return failed(g, state, "Couldn't copy the officer's uniform.");
+    };
+    zrox::log!("uniform: dressing as the officer near: {model}, {} pieces", outfit.items(g).len());
+    // Saved as the uniform, and the outfit kept: the next shift dresses from it.
+    {
+        let items = outfit.items(g);
+        let store = g.store();
+        let _ = store.set("model", format!("{:#018x}", model.hash()));
+        let _ = store.set("outfit", items_text(&items));
+        let _ = store.set("from_cop", "1");
+        let _ = store.save();
+        state.borrow_mut().saved = Some(Some(Uniform { model, items }));
+        keep_live(g, outfit);
+    }
+    let same = g.player().ok().and_then(|p| p.model().ok()) == Some(model);
+    if !same {
+        if let Err(e) = g.set_player_model(model) {
+            outfit.release(g);
+            zrox::log!("uniform: couldn't play as {model}: {e:?}");
+            return failed(g, state, "Couldn't change into uniform (see the log).");
+        }
+        if let Ok(p) = g.player() {
+            game_commands::set_visible(g, &p, true);
+        }
+    }
+    let s = state.clone();
+    let mut expected = outfit.items(g);
+    g.after(if same { 0 } else { 1200 }, move |g| {
+        let Ok(me) = g.player() else {
+            outfit.release(g);
+            failed(g, &s, "Couldn't change into uniform.");
+            return Ok(());
+        };
+        let s2 = s.clone();
+        let expected = core::mem::take(&mut expected);
+        if let Err(e) = outfit.apply_as_is(g, &me, move |g, r| {
+            zrox::log!("uniform: officer's outfit: {r:?}");
+            verify_uniform(g, s2, expected);
+            Ok(())
+        }) {
+            zrox::log!("uniform: officer's outfit: {e:?}");
+            recover_uniform(g, &s);
+        }
+        Ok(())
+    });
+}
+
+/// Dresses the player in `items` again (the clothes a body came with).
+fn put_back(g: &Game<'_>, items: &[Item]) {
+    if items.is_empty() {
+        return;
+    }
+    let (Ok(me), Ok(o)) = (g.player(), Outfit::new(g)) else { return };
+    for &i in items {
+        let _ = o.add(g, i);
+    }
+    let _ = o.apply(g, &me, |_, _| Ok(()));
+    o.release(g);
 }
 
 fn take_off(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {

@@ -14,6 +14,7 @@
 //! ```
 
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU64, Ordering};
 
 use zrox_rt::command::{self as raw, Args};
 use zrox_rt::layout::game as cmd;
@@ -70,6 +71,13 @@ impl Outfit {
             o.release(g);
             Err(Error::Refused("the ped's clothes can't be read"))
         }
+    }
+
+    /// An outfit the game still holds, by the handle [`Outfit::handle`] gave (e.g. kept from an
+    /// earlier load of the mod); `None` if it's gone.
+    pub fn from_handle(_: &Game<'_>, handle: u32) -> Option<Outfit> {
+        // SAFETY: inside the hook; a stale handle reads as `None`.
+        unsafe { zrox_rt::engine::outfit_items(handle) }.map(|_| Outfit { handle })
     }
 
     /// The game's handle for it.
@@ -158,26 +166,79 @@ impl Outfit {
             copy.release(g);
             return Err(Error::Refused("the game won't stream the outfit"));
         }
-        let finish = move |g: &Game<'_>, r: Result<()>| {
-            copy.release(g);
+        // Once the ped has been given the outfit it is kept while worn (see [`keep`]).
+        let finish = move |g: &Game<'_>, r: Result<()>, given: bool| {
+            if given {
+                keep(g, target, copy);
+            } else {
+                copy.release(g);
+            }
             done(g, r)
         };
         g.when(APPLY_TIMEOUT_MS, move |_| copy.is_loaded(), move |g, loaded| {
             if !loaded {
-                return finish(g, Err(Error::Refused("the outfit didn't stream in in time")));
+                return finish(g, Err(Error::Refused("the outfit didn't stream in in time")), false);
             }
             let id = copy.request_id();
             let mut a = Args::new();
             a.handle(target).u64(id[0]).u64(id[1]).bool(false);
             // SAFETY: (Handle ped, 12-byte request id in two slots, bool) -> bool.
             if !unsafe { raw::call(&cmd::PED_APPLY_OUTFIT_REQUEST, &a, 1) }.bool() {
-                return finish(g, Err(Error::EntityGone));
+                return finish(g, Err(Error::EntityGone), false);
             }
             // The ped changes over the next frames: finish once it wears exactly the outfit.
             let mut want = items;
             want.sort_unstable_by_key(|i| i.hash);
             g.when(APPLY_TIMEOUT_MS, move |g| wears_exactly(g, target, &want), move |g, dressed| {
-                finish(g, if dressed { Ok(()) } else { Err(Error::Refused("the ped didn't change in time")) })
+                finish(g, if dressed { Ok(()) } else { Err(Error::Refused("the ped didn't change in time")) }, true)
+            });
+            Ok(())
+        });
+        Ok(())
+    }
+
+    /// Like [`Outfit::apply`], but streams this very outfit instead of a copy: for an outfit from
+    /// [`Outfit::of`], whose pieces the game may not take again one by one. The outfit is held
+    /// while the ped wears it (see [`keep`]); don't use it after.
+    pub fn apply_as_is(
+        self,
+        g: &Game<'_>,
+        ped: &Ped<'_>,
+        done: impl FnOnce(&Game<'_>, Result<()>) -> Result<()> + 'static,
+    ) -> Result<()> {
+        let target = ped_handle(ped)?;
+        let mut want = self.items(g);
+        if want.is_empty() {
+            self.release(g);
+            return Err(Error::InvalidArgument("the outfit is empty"));
+        }
+        // SAFETY: inside the hook.
+        if !unsafe { zrox_rt::engine::outfit_request(self.handle) } {
+            self.release(g);
+            return Err(Error::Refused("the game won't stream the outfit"));
+        }
+        let finish = move |g: &Game<'_>, r: Result<()>, given: bool| {
+            if given {
+                keep(g, target, self);
+            } else {
+                self.release(g);
+            }
+            done(g, r)
+        };
+        g.when(APPLY_TIMEOUT_MS, move |_| self.is_loaded(), move |g, loaded| {
+            if !loaded {
+                return finish(g, Err(Error::Refused("the outfit didn't stream in in time")), false);
+            }
+            let id = self.request_id();
+            let mut a = Args::new();
+            a.handle(target).u64(id[0]).u64(id[1]).bool(false);
+            // SAFETY: (Handle ped, 12-byte request id in two slots, bool) -> bool.
+            if !unsafe { raw::call(&cmd::PED_APPLY_OUTFIT_REQUEST, &a, 1) }.bool() {
+                return finish(g, Err(Error::EntityGone), false);
+            }
+            want.sort_unstable_by_key(|i| i.hash);
+            g.when(APPLY_TIMEOUT_MS, move |g| wears_exactly(g, target, &want), move |g, dressed| {
+                finish(g, if dressed { Ok(()) } else { Err(Error::Refused("the ped didn't change in time")) }, true)
             });
             Ok(())
         });
@@ -190,6 +251,36 @@ impl Outfit {
         a.u32(self.handle);
         // SAFETY: (u32 outfit).
         unsafe { raw::call(&cmd::OUTFIT_RELEASE, &a, 0) };
+    }
+}
+
+/// The outfits peds were last dressed in, as (ped handle's low 32 bits << 32 | outfit handle):
+/// held while worn, because once an outfit is released the game unloads its clothes and the ped
+/// is left bare (v0.3 uniforms went on, then vanished a few seconds later). Dressing a ped again
+/// releases the one it wore before.
+static KEPT: [AtomicU64; 32] = [const { AtomicU64::new(0) }; 32];
+
+fn keep(g: &Game<'_>, ped: ScriptHandle, outfit: Outfit) {
+    let key = (ped.0[0] as u32 as u64) << 32;
+    let entry = key | outfit.handle as u64;
+    let mut free = None;
+    for slot in &KEPT {
+        let v = slot.load(Ordering::Relaxed);
+        if v != 0 && v & 0xFFFF_FFFF_0000_0000 == key {
+            if v as u32 != outfit.handle {
+                Outfit { handle: v as u32 }.release(g);
+            }
+            slot.store(entry, Ordering::Relaxed);
+            return;
+        }
+        if v == 0 && free.is_none() {
+            free = Some(slot);
+        }
+    }
+    let slot = free.unwrap_or(&KEPT[0]);
+    let old = slot.swap(entry, Ordering::Relaxed);
+    if old != 0 {
+        Outfit { handle: old as u32 }.release(g);
     }
 }
 

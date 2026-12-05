@@ -26,7 +26,7 @@ use zrox::{Args, Blip, BlipType, Chord, Error, Game, Key, Mod, Model, Result, Sc
 zrox::register!(register);
 
 /// Closer than this and K doesn't bring a new car.
-const NEAR_M: f32 = 45.0;
+const NEAR_M: f32 = 12.0;
 /// How far to look for a real police car to copy.
 const LEARN_M: f32 = 120.0;
 /// The cars to use until a real police car has been seen. "Police" on its own picked the Brute
@@ -57,9 +57,10 @@ const TAKE_M: f32 = 250.0;
 /// the helicopter, not yours): its officers are taken out and it's put on the road at `at`, facing
 /// `heading`.
 fn take_real_police_car<'g>(g: &'g Game<'_>, model: Model, at: Vec3, heading: f32) -> Option<zrox::Vehicle<'g>> {
+    let player_car = g.player().ok()?.vehicle().ok()?.and_then(|v| v.handle().ok());
     let cars = g.nearby_vehicles(TAKE_M).ok()?;
     for v in cars {
-        if v.model().ok() != Some(model) {
+        if v.model().ok() != Some(model) || v.handle().ok() == player_car {
             continue;
         }
         let Ok(inside) = v.occupants() else { continue };
@@ -67,11 +68,14 @@ fn take_real_police_car<'g>(g: &'g Game<'_>, model: Model, at: Vec3, heading: f3
             continue;
         }
         let from = v.position().map_or(0.0, |p| p.distance(at));
-        for (_, p) in inside {
-            if game_commands::is_cop(g, &p) {
-                let _ = p.entity().delete();
-            }
+        // Everyone out (v0.3.9 only took out the COP group, and the game's delete refused some:
+        // the car came with people in it). A car that can't be emptied is left alone.
+        let Ok(left) = game_commands::empty_vehicle(g, &v) else { continue };
+        if left > 0 {
+            zrox::log!("patrol car: {left} still in the police car {} m away: not taken", from as u32);
+            continue;
         }
+        game_commands::keep_vehicle(g, &v);
         let e = v.entity();
         if e.set_position(at).is_err() {
             continue;
@@ -87,11 +91,14 @@ fn take_real_police_car<'g>(g: &'g Game<'_>, model: Model, at: Vec3, heading: f3
 
 /// Shift+K: the car you're in becomes your patrol car, model and every installed part (paint,
 /// livery, light bar ...). K and going on duty bring one like it from then on.
-fn save_this_car(g: &Game<'_>) -> Result<()> {
+fn save_this_car(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
     let me = g.player()?;
     let Some(car) = me.vehicle()? else {
         return g.notify("Get in the car you want as your patrol car, then press Shift+K.");
     };
+    // This very car is the patrol car now (kept, with its blip): K and going on duty use it while
+    // it's there, livery and all, instead of making a plain one.
+    adopt(g, cfg, state, &car);
     let model = car.model()?;
     let items: Vec<u32> = car.custom_items().map(|v| v.into_iter().filter(|i| i.installed).map(|i| i.hash).collect()).unwrap_or_default();
     let text = items.iter().map(|h| format!("{h:08x}")).collect::<Vec<_>>().join(";");
@@ -101,12 +108,60 @@ fn save_this_car(g: &Game<'_>) -> Result<()> {
     store.save()?;
     let name = g.vehicle_models().into_iter().find(|v| v.model == model).map(|v| v.label()).unwrap_or_else(|| String::from("this car"));
     zrox::log!("patrol car: saved your car: {name} ({model}) with {} items ({text})", items.len());
-    g.notify(&format!("{name} is your patrol car now: going on duty (or K) brings it."))
+    g.notify(&format!("This {name} is your patrol car now (blip on the map). Going on duty or K brings it to you."))
+}
+
+/// Makes `car` the patrol car: kept by the game, a blip on it, the old blip gone.
+fn adopt(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>, car: &zrox::Vehicle<'_>) {
+    let Ok(h) = car.handle() else { return };
+    game_commands::keep_vehicle(g, car);
+    let old_blip = state.borrow_mut().blip.take();
+    if let Some(b) = old_blip {
+        let _ = g.remove_blip(b);
+    }
+    if cfg.blip {
+        if let Ok(b) = g.add_blip_on_vehicle(BlipType::CAR, car) {
+            let _ = g.set_blip_name(b, "Patrol car");
+            let _ = g.set_blip_style(b, BlipType::BLUE, true);
+            state.borrow_mut().blip = Some(b);
+        }
+    }
+    state.borrow_mut().car = Some(h);
+    // Remembered for the rest of this game: "Go on duty" loads the mods again, which forgets.
+    let store = g.store();
+    if store.set("car_handle", format!("{:x}:{:x}", h.0[0], h.0[1])).is_ok() {
+        let _ = store.save();
+    }
+}
+
+/// The patrol car from before the mods were loaded again, if it's still in the game (same model).
+fn remembered<'g>(g: &'g Game<'_>) -> Option<zrox::Vehicle<'g>> {
+    let text = g.store().get("car_handle")?;
+    let (a, b) = text.trim().split_once(':')?;
+    let h = ScriptHandle([u64::from_str_radix(a, 16).ok()?, u64::from_str_radix(b, 16).ok()?]);
+    let v = g.vehicle_from_handle(h)?;
+    let (model, _) = learned(g)?;
+    (v.model().ok()? == model).then_some(v)
+}
+
+/// Ctrl+K: the patrol car repaired, cleaned and filled up, if you're in it or near it.
+fn repair(g: &Game<'_>, state: &Rc<RefCell<State>>) -> Result<()> {
+    let me = g.player()?;
+    let here = me.position()?;
+    let car = match me.vehicle()? {
+        Some(v) => Some(v),
+        None => state.borrow().car.and_then(|h| g.vehicle_from_handle(h)).filter(|v| v.position().map_or(false, |p| p.distance(here) < 15.0)),
+    };
+    let Some(car) = car else { return g.notify("Be in or next to your patrol car to fix it.") };
+    game_commands::fix_vehicle(g, &car);
+    let _ = car.set_dirt(0.0);
+    g.notify("Patrol car repaired and cleaned.")
 }
 
 #[derive(Default)]
 struct State {
     car: Option<ScriptHandle>,
+    pending: Option<ScriptHandle>,
     blip: Option<Blip>,
     listed: bool,
 }
@@ -129,8 +184,13 @@ fn register(m: &mut Mod) {
     let state = Rc::new(RefCell::new(State::default()));
 
     // On duty, every few seconds: is there a real police car about to copy?
-    let c = cfg.clone();
+    let (c, s) = (cfg.clone(), state.clone());
     m.on_start(move |g| {
+        // The patrol car from before the mods were loaded again: its blip back on.
+        if let Some(v) = remembered(g) {
+            adopt(g, &c, &s, &v);
+            zrox::log!("patrol car: still here from before");
+        }
         let c = c.clone();
         g.every(4000, move |g| {
             if c.learn && (!c.need_duty || on_duty(g)) {
@@ -145,7 +205,11 @@ fn register(m: &mut Mod) {
     m.action("patrol_car", Key::K, move |g| bring(g, &c, &s));
 
     // Shift+K in a car: that car (model, paint and parts) is your patrol car from now on.
-    m.action("save_this_car", Chord::new(Key::K).shift(), save_this_car);
+    let (c, s) = (cfg.clone(), state.clone());
+    m.action("save_this_car", Chord::new(Key::K).shift(), move |g| save_this_car(g, &c, &s));
+
+    let s = state.clone();
+    m.action("repair_car", Chord::new(Key::K).ctrl(), move |g| repair(g, &s));
 
     // Going on duty brings the patrol car onto the road near you, once the uniform change is
     // done. The model may need a moment to stream in, so it's tried again for a while.
@@ -194,18 +258,42 @@ fn register(m: &mut Mod) {
     });
 }
 
-fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
+fn bring(g: &Game<'_>, cfg: &Rc<Config>, state: &Rc<RefCell<State>>) -> Result<()> {
     if cfg.need_duty && !on_duty(g) {
         return g.notify("Go on duty first (TenEight.exe).");
+    }
+    if state.borrow().pending.is_some() {
+        return g.notify("Your patrol car is being prepared.");
     }
     let me = g.player()?;
     let here = me.position()?;
 
-    // The car we brought last time, if it's still around.
+    // The car we brought last time, if it's still around (or the one from before the mods were
+    // loaded again).
+    if state.borrow().car.is_none() {
+        if let Some(v) = remembered(g) {
+            adopt(g, cfg, state, &v);
+        }
+    }
     let old = state.borrow().car.and_then(|h| g.vehicle_from_handle(h));
+    // In a car of the saved patrol model (the one Shift+K saved, police livery and all): that
+    // very car is the patrol car, nothing is spawned.
+    if let Some(v) = me.vehicle()? {
+        let mine = learned(g).is_some_and(|(m, _)| v.model().ok() == Some(m));
+        if old.as_ref().and_then(|o| o.handle().ok()) == v.handle().ok() {
+            return g.notify("You're in your patrol car.");
+        }
+        if mine {
+            adopt(g, cfg, state, &v);
+            zrox::log!("patrol car: the car you're in is the patrol car");
+            return g.notify("The car you're in is your patrol car.");
+        }
+    }
+
     if let Some(v) = &old {
         let d = v.position().map_or(f32::MAX, |p| p.distance(here));
-        if d < NEAR_M {
+        if d < NEAR_M && matches!(game_commands::empty_vehicle(g, v), Ok(0)) {
+            zrox::log!("patrol car: confirmed empty, {} m away", d as u32);
             return g.notify(&format!("Your patrol car is {} m away.", d as u32));
         }
     }
@@ -254,6 +342,22 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
             (here + ahead * 6.0 + right * 3.0 + Vec3::new(0.0, 0.0, 0.5), heading)
         }
     };
+    // The patrol car you already have (the one you saved with Shift+K, or brought before), left
+    // somewhere: that same car is brought to you, not swapped for a new one.
+    if let Some(v) = &old {
+        if v.driver()?.is_none() && matches!(game_commands::empty_vehicle(g, v), Ok(0)) {
+            let e = v.entity();
+            if e.set_position(at).is_ok() {
+                let _ = e.set_heading(heading);
+                let _ = e.set_velocity(Vec3::new(0.0, 0.0, 0.0));
+                game_commands::keep_vehicle(g, v);
+                zrox::log!("patrol car: your patrol car brought to you");
+                g.notify("Your patrol car is here.")?;
+                return Ok(());
+            }
+        }
+    }
+
     // A real police car of that model near you first: its livery, light bar and lights are the
     // game's own, which a spawned one doesn't get (the game doesn't tell which parts make the
     // police look). Else a new one. While the model streams in spawn_vehicle returns
@@ -265,60 +369,69 @@ fn bring(g: &Game<'_>, cfg: &Config, state: &Rc<RefCell<State>>) -> Result<()> {
         None => g.spawn_vehicle(pick.model, at, heading)?,
     };
     let handle = car.handle()?;
+    game_commands::keep_vehicle(g, &car);
+    state.borrow_mut().pending = Some(handle);
+    let previous = state.borrow().car;
+    let label = pick.label();
+    let cfg = cfg.clone();
+    let state = state.clone();
+    let mut checks = 0;
+    let mut empty_checks = 0;
+    g.every(300, move |g| {
+        checks += 1;
+        let Some(car) = g.vehicle_from_handle(handle) else {
+            state.borrow_mut().pending = None;
+            g.notify("The patrol car disappeared. Press K to try again.")?;
+            return Ok(zrox::Flow::Stop);
+        };
 
-    // Only now that the new one is out: the old one goes, wherever it is.
-    let old_blip = state.borrow_mut().blip.take();
-    if let Some(b) = old_blip {
-        let _ = g.remove_blip(b);
-    }
-    if let Some(v) = old {
-        if v.driver().ok().flatten().is_none() {
-            let _ = v.entity().delete();
+        // Let the game initialize passenger slots before accepting the car. A newly
+        // created car can report zero seats or gain occupants in its first frames.
+        if checks < 3 {
+            return Ok(zrox::Flow::Continue);
         }
-    }
+        if matches!(game_commands::empty_vehicle(g, &car), Ok(0)) {
+            empty_checks += 1;
+        } else {
+            empty_checks = 0;
+        }
+        if empty_checks < 2 && checks < 12 {
+            return Ok(zrox::Flow::Continue);
+        }
+        state.borrow_mut().pending = None;
+        if empty_checks < 2 {
+            zrox::log!("patrol car: seat clearance failed for {label}");
+            g.notify("Couldn't clear the patrol car. Press K to try again.")?;
+            return Ok(zrox::Flow::Stop);
+        }
 
-    if cfg.blip {
-        if let Ok(b) = g.add_blip_on_vehicle(BlipType::CAR, &car) {
-            let _ = g.set_blip_name(b, "Patrol car");
-            let _ = g.set_blip_style(b, BlipType::BLUE, true);
-            state.borrow_mut().blip = Some(b);
+        // A manual Shift+K during setup takes priority over this delivery.
+        if state.borrow().car != previous {
+            return Ok(zrox::Flow::Stop);
         }
-    }
-    state.borrow_mut().car = Some(handle);
+        let _ = car.set_engine_on(true, true, false);
+        let _ = car.set_dirt(0.0);
+        if !is_real {
+            for &item in &paint {
+                let _ = car.add_custom_item(item);
+            }
+        }
+        adopt(g, &cfg, &state, &car);
 
-    // The game finishes setting a new vehicle up over the next frames: start it after that.
-    g.after(600, move |g| {
-        if let Some(v) = g.vehicle_from_handle(handle) {
-            let _ = v.set_engine_on(true, true, false);
-            let _ = v.set_dirt(0.0);
-            // The police paint and parts the real one had.
-            let mut put = 0;
-            for &h in &paint {
-                if v.add_custom_item(h).is_ok() {
-                    put += 1;
-                }
-            }
-            if !paint.is_empty() {
-                zrox::log!("patrol car: put {put} of {} police items on", paint.len());
-            }
-            if let Ok(items) = v.custom_items() {
-                let on: Vec<String> = items.iter().filter(|i| i.installed).map(|i| format!("{:08x}/{}", i.hash, i.slot)).collect();
-                zrox::log!("patrol car: {} items allowed, installed: {}", items.len(), on.join(" "));
-            }
-        }
-        Ok(())
+        zrox::log!("patrol car: confirmed empty, delivered {label} ({})", pick.model);
+        let message = if is_real {
+            format!("Patrol car: a police {label}, brought over.")
+        } else if paint.is_empty() {
+            format!("Patrol car: {label}. No nearby police version was available.")
+        } else {
+            format!("Patrol car: {label}, spawned from your saved model.")
+        };
+        g.notify(&message)?;
+        g.emit("teneight.patrol_car", Args::new().with(label.as_str()))?;
+        Ok(zrox::Flow::Stop)
     });
-
-    zrox::log!("patrol car: {} ({})", pick.label(), pick.model);
-    if is_real {
-        g.notify(&format!("Patrol car: a police {}, brought over.", pick.label()))?;
-    } else {
-        g.notify(&format!("Patrol car: {}. (No police one near: a plain one.)", pick.label()))?;
-    }
-    g.emit("teneight.patrol_car", Args::new().with(pick.label().as_str()))?;
     Ok(())
 }
-
 /// Looks for a police car near you: a car with one of the game's police (relationship group COP)
 /// at the wheel or inside. The first one found is saved, model and installed items (its paint,
 /// light bar and so on), and from then on K brings one like it.
@@ -399,9 +512,6 @@ fn list_police_looking(g: &Game<'_>) {
     } else {
         zrox::log!("patrol car: police-looking vehicles: {}", found.join(", "));
     }
-    // Every one, for picking another (the game's police drive ordinary models in police paint).
-    let all: Vec<String> = g.vehicle_models().into_iter().map(|v| format!("{} ({})", v.label(), v.model)).collect();
-    zrox::log!("patrol car: all {} vehicles: {}", all.len(), all.join(", "));
 }
 
 fn on_duty(g: &Game<'_>) -> bool {

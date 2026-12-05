@@ -1,4 +1,4 @@
-TenEight v0.3.9
+TenEight v0.4.0
 ===============
 
 Police patrol for GTA VI story mode (Xbox Series 1.0.2.1, your own copy, on a VIctory-based
@@ -10,7 +10,7 @@ delete it yourself.
 
 Install
 -------
-The easy way: run TenEight-Setup-v0.3.9.exe (from the same releases page). It finds the game,
+The easy way: run TenEight-Setup-v0.4.0.exe (from the same releases page). It finds the game,
 makes the mods folder if there isn't one, puts TenEight in <game folder>\mods\ten_eight\, and
 can make shortcuts and your ID cards. Remove it again from Settings > Apps > Installed apps.
 
@@ -35,8 +35,11 @@ Play
 Keys (change them in the .toml files, open them in Notepad):
 
     O        copy the uniform of the officer next to you, and change into it
+    Shift+O  your look right now (model and clothes) becomes the uniform
     Ctrl+O   uniform on / off
     K        your patrol car
+    Shift+K  in a car: that very car is your patrol car (K and going on duty bring it)
+    Ctrl+K   repair and clean your patrol car (in it or next to it)
     I        ask the person next to you for ID; hold I to turn the card over (a tap puts
              it away)
     Shift+I  show your own VCPD ID card
@@ -79,7 +82,7 @@ game shows where you are).
 
 Lights and sirens (ELS)
 -----------------------
-In your patrol car, or any police car:
+In any car while on duty (police_cars_only = true: only police cars and your patrol car):
 
     J        light stage: 1 traffic advisor (amber, back), 2 light bar, 3 everything, then off
     G        siren on / off
@@ -88,8 +91,11 @@ In your patrol car, or any police car:
     N        next flash pattern
     ,        cruise lights      .  takedown lights      -  scene lights
     P        show / hide the control panel
+    Shift+,  Shift+.  left / right turn signal      Shift+-  hazards
+    Shift+J  light inside the car                  Ctrl+J   everything off
 
-With the siren on, the cars ahead pull over to the right. The siren and horn are made by
+With the siren on, the cars ahead pull over to the right, and the game's own traffic and people
+react to it as to a real siren. Takedowns turn the high beams on. The siren and horn are made by
 TenEight and played through Windows; siren_volume in TenEight.ELS.toml sets how loud.
 
 

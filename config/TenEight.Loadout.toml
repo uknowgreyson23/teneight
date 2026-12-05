@@ -11,4 +11,4 @@ sidearm = "Glock|Combat Pistol|Pistol"
 sidearm_ammo = 120
 taser = "Taser|Stun Gun|Coil Shocker"
 taser_ammo = 10
-baton = "Nightstick|Baton|Flashlight"
+baton = "Nightstick|Baton|Flashlight|Combat Knife"

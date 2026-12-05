@@ -3,7 +3,7 @@
 # matches the ten_eight folder TenEight Setup installs into.
 name = "ten_eight"
 description = "TenEight: ask for ID (shows the person's driver license)."
-version = "0.3.9"
+version = "0.4.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false

@@ -46,7 +46,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use zrox::textures::{hash, ImageRect, RuntimeTexture};
-use zrox::{Args, DrivingStyle, Flow, Game, Key, Mod, Result, ScriptHandle, Vec3, Vehicle};
+use zrox::{Args, Chord, DrivingStyle, Flow, Game, Key, Mod, Result, ScriptHandle, Vec3, Vehicle};
 
 use card::{Image, Slot, Style};
 use siren::Tone;
@@ -111,6 +111,14 @@ struct Els {
     takedown: bool,
     scene: bool,
     hide_panel: bool,
+    /// Turn signals: 0 off, 1 left, 2 right, 3 hazards; and what the car was last given.
+    indicator: u8,
+    indicator_set: u8,
+    interior: bool,
+    interior_set: bool,
+    /// Whether the game was last told the car has its siren on (for its traffic), and high beams.
+    traffic_siren: bool,
+    beams: bool,
     /// The tones, made the first time they're wanted (kept: Windows plays them from here).
     sounds: Vec<(Tone, Vec<u8>)>,
     playing: Option<Tone>,
@@ -138,14 +146,14 @@ fn register(m: &mut Mod) {
         bar_height: num(m, "bar_height", 1.0, 0.3, 3.0),
         volume: num(m, "siren_volume", 70.0, 0.0, 100.0) / 100.0,
         need_duty: m.setting_bool("only_on_duty").unwrap_or(true),
-        any_vehicle: m.setting_bool("any_vehicle").unwrap_or(false),
+        any_vehicle: !m.setting_bool("police_cars_only").unwrap_or(false),
         traffic_yields: m.setting_bool("traffic_yields").unwrap_or(true),
         as_script: m.setting_bool("draw_as_script").unwrap_or(true),
         horn_vk: horn.vk(),
     });
     let st = Rc::new(RefCell::new(Els { tone: 0, ..Els::default() }));
 
-    let act = |m: &mut Mod, name: &str, key: Key, cfg: &Rc<Config>, st: &Rc<RefCell<Els>>, f: fn(&Game<'_>, &Config, &mut Els) -> Result<()>| {
+    let act = |m: &mut Mod, name: &str, key: zrox::Chord, cfg: &Rc<Config>, st: &Rc<RefCell<Els>>, f: fn(&Game<'_>, &Config, &mut Els) -> Result<()>| {
         let (c, s) = (cfg.clone(), st.clone());
         m.action(name, key, move |g| {
             if c.need_duty && !on_duty(g) {
@@ -159,7 +167,7 @@ fn register(m: &mut Mod) {
             r
         });
     };
-    act(m, "light_stage", Key::J, &cfg, &st, |g, _, s| {
+    act(m, "light_stage", Key::J.into(), &cfg, &st, |g, _, s| {
         s.stage = (s.stage + 1) % 4;
         if s.stage < 3 {
             s.siren = false;
@@ -167,7 +175,7 @@ fn register(m: &mut Mod) {
         let what = ["Lights off.", "Stage 1: traffic advisor.", "Stage 2: lights.", "Stage 3: lights, siren ready (G)."];
         g.help_text(what[s.stage as usize], 2000)
     });
-    act(m, "siren", Key::G, &cfg, &st, |_, _, s| {
+    act(m, "siren", Key::G.into(), &cfg, &st, |_, _, s| {
         s.stage = 3;
         s.siren = !s.siren;
         Ok(())
@@ -176,7 +184,7 @@ fn register(m: &mut Mod) {
         let name = ["tone_wail", "tone_yelp", "tone_phaser", "tone_hilo"][i];
         let (c, s) = (cfg.clone(), st.clone());
         m.action(name, key, move |g| {
-            if !in_els_car(g, &c, &mut s.borrow_mut())? {
+            if (c.need_duty && !on_duty(g)) || !in_els_car(g, &c, &mut s.borrow_mut())? {
                 return Ok(());
             }
             let mut s = s.borrow_mut();
@@ -187,29 +195,56 @@ fn register(m: &mut Mod) {
             Ok(())
         });
     }
-    act(m, "horn", Key::D5, &cfg, &st, |_, _, s| {
+    act(m, "horn", Key::D5.into(), &cfg, &st, |_, _, s| {
         s.horn = true;
         Ok(())
     });
-    act(m, "pattern", Key::N, &cfg, &st, |g, _, s| {
+    act(m, "pattern", Key::N.into(), &cfg, &st, |g, _, s| {
         s.pattern = (s.pattern + 1) % PATTERNS.len();
         g.help_text(&format!("Pattern: {}", PATTERNS[s.pattern].name), 1500)
     });
-    act(m, "cruise_lights", Key::Comma, &cfg, &st, |_, _, s| {
+    act(m, "cruise_lights", Key::Comma.into(), &cfg, &st, |_, _, s| {
         s.cruise = !s.cruise;
         Ok(())
     });
-    act(m, "takedowns", Key::Period, &cfg, &st, |_, _, s| {
+    act(m, "takedowns", Key::Period.into(), &cfg, &st, |_, _, s| {
         s.takedown = !s.takedown;
         Ok(())
     });
-    act(m, "scene_lights", Key::Minus, &cfg, &st, |_, _, s| {
+    act(m, "scene_lights", Key::Minus.into(), &cfg, &st, |_, _, s| {
         s.scene = !s.scene;
         Ok(())
     });
-    act(m, "panel", Key::P, &cfg, &st, |_, _, s| {
+    act(m, "panel", Key::P.into(), &cfg, &st, |_, _, s| {
         s.hide_panel = !s.hide_panel;
         Ok(())
+    });
+    act(m, "indicator_left", Chord::new(Key::Comma).shift(), &cfg, &st, |_, _, s| {
+        s.indicator = if s.indicator == 1 { 0 } else { 1 };
+        Ok(())
+    });
+    act(m, "indicator_right", Chord::new(Key::Period).shift(), &cfg, &st, |_, _, s| {
+        s.indicator = if s.indicator == 2 { 0 } else { 2 };
+        Ok(())
+    });
+    act(m, "hazards", Chord::new(Key::Minus).shift(), &cfg, &st, |_, _, s| {
+        s.indicator = if s.indicator == 3 { 0 } else { 3 };
+        Ok(())
+    });
+    act(m, "interior_light", Chord::new(Key::J).shift(), &cfg, &st, |_, _, s| {
+        s.interior = !s.interior;
+        Ok(())
+    });
+    act(m, "all_off", Chord::new(Key::J).ctrl(), &cfg, &st, |g, _, s| {
+        s.stage = 0;
+        s.siren = false;
+        s.horn = false;
+        s.cruise = false;
+        s.takedown = false;
+        s.scene = false;
+        s.indicator = 0;
+        s.interior = false;
+        g.help_text("All lights and sirens off.", 1500)
     });
 
     let (c, s) = (cfg.clone(), st.clone());
@@ -228,15 +263,21 @@ fn register(m: &mut Mod) {
         Ok(Args::new().with(i64::from(s.stage)).with(s.siren).with(Tone::SIRENS[s.tone].name()))
     });
 
+    let (c, s) = (cfg.clone(), st.clone());
+    m.on("teneight.off_duty", move |g, _| {
+        if c.need_duty {
+            let mut s = s.borrow_mut();
+            switch_off(g, &mut s);
+            s.car = None;
+            g.hide_image(PANEL_ID);
+        }
+        Ok(())
+    });
+
     let s = st.clone();
     m.on_unload(move |g| {
         let mut s = s.borrow_mut();
-        siren::stop();
-        if let Some(car) = s.car.and_then(|h| g.vehicle_from_handle(h)) {
-            if s.wigwag.is_some() {
-                game_commands::vehicle_lights(g, &car, 0);
-            }
-        }
+        switch_off(g, &mut s);
         g.hide_image(PANEL_ID);
         for (t, _) in s.panel.take().into_iter().chain(s.pending.take()) {
             t.release(g);
@@ -252,7 +293,7 @@ fn in_els_car(g: &Game<'_>, cfg: &Config, s: &mut Els) -> Result<bool> {
     let Some(car) = me.vehicle()? else { return Ok(false) };
     let h = car.handle()?;
     let ok = match s.checked {
-        Some((c, ok)) if c == h => ok,
+        Some((c, true)) if c == h => true,
         _ => {
             let ok = cfg.any_vehicle || police_looking(g, &car) || is_patrol_car(g, &car);
             s.checked = Some((h, ok));
@@ -276,6 +317,23 @@ fn switch_off(g: &Game<'_>, s: &mut Els) {
         if s.wigwag.take().is_some() {
             game_commands::vehicle_lights(g, &car, 0);
         }
+        if s.indicator_set != 0 {
+            game_commands::indicator(g, &car, true, false);
+            game_commands::indicator(g, &car, false, false);
+        }
+        if s.interior_set {
+            game_commands::interior_light(g, &car, false);
+        }
+        if s.traffic_siren {
+            game_commands::siren_for_traffic(g, &car, false);
+        }
+        if s.beams {
+            game_commands::full_beam(g, &car, false);
+        }
+        s.indicator_set = 0;
+        s.interior_set = false;
+        s.traffic_siren = false;
+        s.beams = false;
     }
 }
 
@@ -326,6 +384,33 @@ fn tick(g: &Game<'_>, cfg: &Config, s: &mut Els) -> Result<()> {
     if want != s.wigwag {
         game_commands::vehicle_lights(g, &car, want.unwrap_or(0));
         s.wigwag = want;
+    }
+
+    // The car's own lights and the game's idea of the siren, only when they change.
+    if s.indicator != s.indicator_set {
+        let (l, r) = match s.indicator {
+            1 => (true, false),
+            2 => (false, true),
+            3 => (true, true),
+            _ => (false, false),
+        };
+        game_commands::indicator(g, &car, true, l);
+        game_commands::indicator(g, &car, false, r);
+        s.indicator_set = s.indicator;
+    }
+    if s.interior != s.interior_set {
+        game_commands::interior_light(g, &car, s.interior);
+        s.interior_set = s.interior;
+    }
+    let wail = s.siren && s.stage == 3;
+    if wail != s.traffic_siren {
+        // The game's own drivers and people react as to a real siren.
+        game_commands::siren_for_traffic(g, &car, wail);
+        s.traffic_siren = wail;
+    }
+    if s.takedown != s.beams {
+        game_commands::full_beam(g, &car, s.takedown);
+        s.beams = s.takedown;
     }
 
     // The horn lasts as long as the key is held.
@@ -482,7 +567,7 @@ fn clear_the_way(g: &Game<'_>, s: &mut Els, car: &Vehicle<'_>, now: u64) -> Resu
 
 // --- The control panel ----------------------------------------------------------------------
 
-const PANEL_W: u32 = 620;
+const PANEL_W: u32 = 720;
 const PANEL_H: u32 = 104;
 
 /// Keeps the panel at the bottom of the screen up to date while you're in the car.
@@ -565,7 +650,7 @@ fn draw_panel(s: &Els) -> Image {
     }
     let mut k = Slot::text(14.0, 90.0, 8.0, Style::Regular);
     k.spacing = 0.08;
-    card::print(&mut img, &k, "J STAGE   G SIREN   1-4 TONE   5 HORN   N PATTERN   , CRUISE   . TAKEDOWN   - SCENE   P PANEL", [110, 118, 130]);
+    card::print(&mut img, &k, "J STAGE  G SIREN  1-4 TONE  5 HORN  N PATTERN  , CRUISE  . TAKEDOWN  - SCENE  SHIFT+, . - SIGNALS/HAZARDS  CTRL+J ALL OFF", [110, 118, 130]);
     img
 }
 

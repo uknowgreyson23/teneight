@@ -3,8 +3,11 @@
 [keys]
 # Bring your patrol car (near it, says how far it is).
 patrol_car = "K"
-# In a car: that car (model, paint, parts) is your patrol car from now on.
+# In a car: that very car is your patrol car from now on (kept, blip on the map; K and going
+# on duty bring it to you).
 save_this_car = "Shift+K"
+# In or next to the patrol car: repaired and cleaned.
+repair_car = "Ctrl+K"
 
 [zrox]
 log_file = true

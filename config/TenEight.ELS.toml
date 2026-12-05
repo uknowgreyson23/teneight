@@ -21,6 +21,13 @@ takedowns = "Period"
 scene_lights = "Minus"
 # Show / hide the control panel.
 panel = "P"
+# Turn signals and hazards (the car's own lights), the light inside the car.
+indicator_left = "Shift+Comma"
+indicator_right = "Shift+Period"
+hazards = "Shift+Minus"
+interior_light = "Shift+J"
+# Everything off at once.
+all_off = "Ctrl+J"
 
 [mod]
 # The key held for the horn (the same as horn above).
@@ -34,8 +41,9 @@ bar_height = 1.0
 siren_volume = 70
 # Cars ahead pull over to the right while your siren is on.
 traffic_yields = true
-# Works in any car, not just police ones (your TenEight.Patrol car always counts).
-any_vehicle = false
+# true: lights and sirens only in police cars and your TenEight.Patrol car (false: any car while
+# on duty). Replaces any_vehicle, which up to v0.3.9 kept them out of most police cars.
+police_cars_only = false
 # Draw the lights as one of the game's running scripts would (the way the game expects). Set
 # to false if the lights don't show.
 draw_as_script = true

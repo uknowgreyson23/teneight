@@ -204,3 +204,129 @@ pub fn set_visible(g: &Game<'_>, ped: &Ped<'_>, on: bool) -> bool {
     a.handle(h).bool(on);
     call(g, SET_ENTITY_VISIBLE, &a, 0, 15, "SET_ENTITY_VISIBLE").is_some()
 }
+
+/// `SET_ENTITY_AS_MISSION_ENTITY(Entity entity, BOOL scriptHost, BOOL grab)` and
+/// `SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER(Vehicle vehicle, BOOL owned)`: the game keeps the car
+/// (it isn't cleared away as traffic) and treats it as yours.
+const SET_ENTITY_AS_MISSION_ENTITY: u64 = 0xF7D1_A791_23E6_3D77;
+const SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER: u64 = 0x12C6_863A_44A5_C057;
+
+/// Keeps `car` in the world as the player's own.
+pub fn keep_vehicle(g: &Game<'_>, car: &Vehicle<'_>) -> bool {
+    let Ok(h) = car.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h).bool(true).bool(true);
+    let kept = call(g, SET_ENTITY_AS_MISSION_ENTITY, &a, 0, 16, "SET_ENTITY_AS_MISSION_ENTITY").is_some();
+    let mut b = Args::new();
+    b.handle(h).bool(true);
+    call(g, SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER, &b, 0, 17, "SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER");
+    kept
+}
+
+/// `CLEAR_PED_TASKS_IMMEDIATELY(Ped ped, BOOL p1, BOOL resetCrouch)`: stops what the ped is doing
+/// at once; a ped in a vehicle is put straight out of it.
+const CLEAR_PED_TASKS_IMMEDIATELY: u64 = 0x834C_DF67_555C_B075;
+/// `DELETE_PED(Ped* ped)`.
+const DELETE_PED: u64 = 0x066C_9A3A_33F1_0EBF;
+
+/// Stops everything `ped` is doing right away (out of a vehicle, if in one).
+pub fn clear_tasks_now(g: &Game<'_>, ped: &Ped<'_>) -> bool {
+    let Ok(h) = ped.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h).bool(false).bool(false);
+    call(g, CLEAR_PED_TASKS_IMMEDIATELY, &a, 0, 18, "CLEAR_PED_TASKS_IMMEDIATELY").is_some()
+}
+
+/// Removes `ped` the way a mission script does: made the script's own first, then deleted.
+pub fn delete_ped(g: &Game<'_>, ped: &Ped<'_>) -> bool {
+    let Ok(h) = ped.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h).bool(true).bool(true);
+    call(g, SET_ENTITY_AS_MISSION_ENTITY, &a, 0, 16, "SET_ENTITY_AS_MISSION_ENTITY");
+    let mut slot = [h.0[0], h.0[1], 0, 0];
+    let mut b = Args::new();
+    b.ptr(slot.as_mut_ptr());
+    call(g, DELETE_PED, &b, 0, 19, "DELETE_PED").is_some()
+}
+
+/// Empties `car` of everyone but the player: each is taken out, then removed (Z-ROX first, then
+/// the game's own delete), and as a last resort put 60 m away. How many are still inside.
+pub fn empty_vehicle(g: &Game<'_>, car: &Vehicle<'_>) -> zrox::Result<usize> {
+    let me = g.player()?.handle()?;
+    let inside = car.occupants()?;
+    for (_, p) in inside {
+        if p.handle().ok() == Some(me) {
+            continue;
+        }
+        let at = p.position().ok();
+        clear_tasks_now(g, &p);
+        if p.entity().delete().is_ok() {
+            continue;
+        }
+        delete_ped(g, &p);
+        if p.is_alive() {
+            if let Some(at) = at {
+                let _ = p.teleport(at + zrox::Vec3::new(60.0, 60.0, 0.0));
+            }
+        }
+    }
+    Ok(car.occupants()?.into_iter().filter(|(_, p)| p.handle().ok() != Some(me)).count())
+}
+
+/// `SET_VEHICLE_FIXED`, `SET_VEHICLE_ENGINE_HEALTH`, `SET_VEHICLE_BODY_HEALTH`.
+const SET_VEHICLE_FIXED: u64 = 0x562E_51A9_867E_ED7D;
+const SET_VEHICLE_ENGINE_HEALTH: u64 = 0x74B9_AB10_7423_A466;
+const SET_VEHICLE_BODY_HEALTH: u64 = 0x0D73_985F_AA33_551B;
+
+/// Repairs `car`: body, engine, glass, the lot.
+pub fn fix_vehicle(g: &Game<'_>, car: &Vehicle<'_>) -> bool {
+    let Ok(h) = car.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h);
+    let ok = call(g, SET_VEHICLE_FIXED, &a, 0, 20, "SET_VEHICLE_FIXED").is_some();
+    let mut b = Args::new();
+    b.handle(h).f32(1000.0);
+    call(g, SET_VEHICLE_ENGINE_HEALTH, &b, 0, 21, "SET_VEHICLE_ENGINE_HEALTH");
+    call(g, SET_VEHICLE_BODY_HEALTH, &b, 0, 22, "SET_VEHICLE_BODY_HEALTH");
+    ok
+}
+
+/// `SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(Vehicle vehicle, BOOL on)`: the game's traffic and people
+/// treat the car as one with its siren going.
+const SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON: u64 = 0x3133_9639_6BBC_68B5;
+/// `SET_VEHICLE_INDICATOR_LIGHTS(Vehicle vehicle, BOOL turnSignal, BOOL on)`: 0 the right, 1 the left.
+const SET_VEHICLE_INDICATOR_LIGHTS: u64 = 0x1561_A233_A564_614A;
+/// `SET_VEHICLE_INTERIORLIGHT(Vehicle vehicle, BOOL on)`.
+const SET_VEHICLE_INTERIORLIGHT: u64 = 0x0A0E_B658_A091_99B2;
+/// `SET_VEHICLE_FULLBEAM(Vehicle vehicle, BOOL on)`.
+const SET_VEHICLE_FULLBEAM: u64 = 0x9408_EC23_8C9C_66B2;
+
+fn vehicle_bool(g: &Game<'_>, car: &Vehicle<'_>, hash: u64, on: bool, bit: u32, name: &str) -> bool {
+    let Ok(h) = car.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h).bool(on);
+    call(g, hash, &a, 0, bit, name).is_some()
+}
+
+/// The game's traffic reacts to `car` as to one with its siren on.
+pub fn siren_for_traffic(g: &Game<'_>, car: &Vehicle<'_>, on: bool) -> bool {
+    vehicle_bool(g, car, SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON, on, 23, "SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON")
+}
+
+/// A turn signal: `left` or the right one, on or off.
+pub fn indicator(g: &Game<'_>, car: &Vehicle<'_>, left: bool, on: bool) -> bool {
+    let Ok(h) = car.handle() else { return false };
+    let mut a = Args::new();
+    a.handle(h).bool(left).bool(on);
+    call(g, SET_VEHICLE_INDICATOR_LIGHTS, &a, 0, 24, "SET_VEHICLE_INDICATOR_LIGHTS").is_some()
+}
+
+/// The light inside the car.
+pub fn interior_light(g: &Game<'_>, car: &Vehicle<'_>, on: bool) -> bool {
+    vehicle_bool(g, car, SET_VEHICLE_INTERIORLIGHT, on, 25, "SET_VEHICLE_INTERIORLIGHT")
+}
+
+/// High beams.
+pub fn full_beam(g: &Game<'_>, car: &Vehicle<'_>, on: bool) -> bool {
+    vehicle_bool(g, car, SET_VEHICLE_FULLBEAM, on, 26, "SET_VEHICLE_FULLBEAM")
+}

@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.4.0
+
+Fixes
+
+- **No more naked officer.** Two causes. Right after dressing, TenEight handed the outfit back to
+  the game, which then unloads the clothes: the officer was dressed for a moment, then bare. The
+  outfit is now held for as long as it's worn. And some saved pieces (the shirt, trousers and the
+  like) can only be copied whole from someone wearing them, never rebuilt one by one: the uniform
+  is read whole from a real officer (O, or going on duty with one near) and kept for the rest of
+  the game, so every change puts all of it on. Each change is checked once it has settled; if the
+  uniform didn't stay on you get your own look back and a message. Go on duty no longer leaves
+  copies of you standing around.
+- **Patrol delivery checks every seat.** The game can add occupants while a vehicle initializes.
+  TenEight waits for setup, clears NPCs, and checks twice before marking a car ready. It prefers
+  your existing vehicle or a real police car of the saved model to preserve its livery.
+- **Shift+K keeps that very car.** The car you're in is your patrol car from then on: the game
+  keeps it (it isn't cleared away as traffic), it gets the blue blip, and K or going on duty
+  brings that same car to you on the road, police livery and all, instead of spawning a plain one.
+  Sitting in a car of the saved model makes it the patrol car too, and it's remembered when Go on
+  duty loads the mods again.
+- **ELS works in your car.** The lights and sirens only took cars with police words in their name
+  or the car Patrol had just brought, so in the police Lowline (and any car you saved) every ELS
+  key said "Lights and sirens work in a police car". On duty they now work in any car
+  (`police_cars_only = true` in TenEight.ELS.toml for police cars only).
+- **The duty kit's baton.** The game refuses every melee weapon for the player (Baton,
+  Flashlight, knives, bats), so "Kit issued, but no baton was found" no longer shows every shift.
+- The patrol log no longer lists all 327 vehicles every shift.
+
+New
+
+- **ELS:** the game's own traffic and people react to your siren as to a real one; takedowns put
+  the high beams on; **Shift+,** / **Shift+.** turn signals, **Shift+-** hazards, **Shift+J** the
+  light inside the car, **Ctrl+J** everything off at once. The panel shows the new keys.
+- **Ctrl+K** repairs and cleans your patrol car (in it or next to it).
+- **Shift+O** (saves your current look as the uniform) is in the key list.
+
 ## v0.3.9
 
 - **The patrol car is a real police car when one is near.** The car TenEight learned from the
